@@ -4,6 +4,18 @@ All notable changes to syncto are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [1.1.10] — 2026-11-29
+
+### Changed
+
+- **Folders the comparison could not read are shown at once**, on a card
+  listing them, with what SYNCHRONIZE will do. They were mentioned in one line
+  of the status bar, and the run was refused only when it started. Reported
+  by Manuel López (Windows 11, MacDrive).
+- **UPDATE no longer refuses to run over such folders.** It never removes
+  anything, so it goes ahead without them and lists them among the errors of
+  the run. MIRROR, 2 WAYS and CUSTOM still refuse.
+
 ## [1.1.9] — 2026-11-26
 
 ### Fixed

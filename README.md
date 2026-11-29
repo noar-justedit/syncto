@@ -526,8 +526,11 @@ why: the right choice for a run you are watching.
 configured number of times before it counts as a failure at all.
 
 A folder that cannot be *read*, or a base folder that is not there, is never
-treated as an empty folder — that would make a mirror delete the healthy side.
-Such a run is refused, with the path that needs fixing.
+treated as an empty folder: that would make a mirror delete the healthy side.
+The folders the comparison could not read are shown on a card as soon as it
+ends. In MIRROR, 2 WAYS and CUSTOM the run is then refused, with the paths
+that need fixing. UPDATE never removes anything, so it goes ahead without
+them and lists them among the errors of the run: nothing in them is copied.
 
 ### Jobs
 

@@ -729,8 +729,30 @@ class Session {
   // Everything that would make the run refuse, checked WITHOUT running it, so
   // the confirmation dialog can say it while the user still has a choice.
   // Returns [] when the job is good to go.
+  // Folders the comparison could not read. In a mode that can delete, the run
+  // is refused: an unreadable folder looks empty, and an empty side is how a
+  // MIRROR deletes healthy files. UPDATE never deletes anything, so the run
+  // goes ahead without them, and says so before and after.
+  // Returns null, or { block, message, folders }.
+  unreadableProblem(job) {
+    const fatal = (this.errors || []).filter(e => e.fatal);
+    if (!fatal.length) return null;
+    const n = fatal.length;
+    const what = n === 1 ? 'a folder' : n + ' folders';
+    const first = `${redactLocation(fatal[0].path)}: ${fatal[0].message}`;
+    if (((job && job.sync && job.sync.variant) || 'mirror') !== 'update') {
+      return { block: true, folders: fatal, message: `The comparison could not read ${what} (${first}): ` +
+        'synchronizing now could delete healthy files. Fix the error and compare again.' };
+    }
+    return { block: false, folders: fatal, message: `The comparison could not read ${what} (${first}). ` +
+      'UPDATE never removes anything, so the run goes ahead without ' + (n === 1 ? 'it' : 'them') + ': nothing in ' +
+      (n === 1 ? 'it' : 'them') + ' is compared or copied.' };
+  }
+
   async preflight(job, opts) {
     if (!this.nodes.length) return [];
+    const unreadable = this.unreadableProblem(job);
+    if (unreadable && unreadable.block) return [{ message: unreadable.message, preflight: true }];
     const missing = this.missingRootProblem();
     if (missing) return [{ message: missing, preflight: true }];
     const runner = new SyncRunner({
@@ -749,6 +771,7 @@ class Session {
         notice: true, noTrash: true, side: t.side, path: redactLocation(t.path),
         message: `No trash on ${redactLocation(t.path)}: what is removed or replaced there will be deleted permanently.`,
       }));
+      if (unreadable) out.push({ notice: true, unreadable: unreadable.folders.length, message: unreadable.message });
       const n = runner.tooLongCount || 0;
       if (n) {
         out.push({ notice: true, tooLong: n,
@@ -934,14 +957,10 @@ class Session {
     if (job && job.compareOnly) throw new Error('This job is in COMPARE mode: it compares, it never synchronizes. Choose a synchronization mode first.');
     if (!this.nodes.length && !this.comparedAt) throw new Error('Run a comparison first.');
 
-    // A folder that could not be READ during the comparison looks empty, and
-    // an empty side plus a mirror is a mass deletion. FreeFileSync stops here
-    // too: no synchronization on top of a broken comparison, ever.
-    const fatal = this.errors.filter(e => e.fatal);
-    if (fatal.length) {
-      throw new Error(`The comparison could not read ${fatal.length === 1 ? 'a folder' : fatal.length + ' folders'} ` +
-        `(${fatal[0].path}: ${fatal[0].message}): synchronizing now could delete healthy files. Fix the error and compare again.`);
-    }
+    // Folders the comparison could not read: refused where the run can
+    // delete, gone ahead without them in UPDATE (see unreadableProblem).
+    const unreadable = this.unreadableProblem(job);
+    if (unreadable && unreadable.block) throw new Error(unreadable.message);
 
     // A base folder that is GONE reads as an empty side, and an empty side plus
     // a mirror is a mass deletion of the healthy one. That is what happens when
@@ -1139,6 +1158,15 @@ class Session {
         run.notes.push(msg);
         run.errors.push({ rel: '.syncto.db', message: msg });
         run.counters.errors++;
+      }
+    }
+
+    // UPDATE went ahead without the folders it could not read: each one is
+    // reported, so the summary does not say "completed" over a partial run.
+    if (unreadable) {
+      for (const e of unreadable.folders) {
+        run.errors.push({ rel: redactLocation(e.path), message: `Could not be read during the comparison (${e.message}): left out of this run.` });
+        run.counters.errors = (run.counters.errors || 0) + 1;
       }
     }
 

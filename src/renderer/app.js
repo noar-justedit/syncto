@@ -1290,6 +1290,7 @@ async function doCompare() {
   if (res.dbNote) notes.push(res.dbNote);
   if (res.errors && res.errors.length) notes.push(`${res.errors.length} folder(s) could not be read`);
   if (notes.length) $('status-note').textContent += ' · ' + notes.join(' · ');
+  showUnreadable(res.errors);
 
   // A folder the job names that is not there: the rows are already red, and the
   // run will refuse. Checked again here because a drive can be reorganised
@@ -2393,6 +2394,25 @@ function cancelFilter() {
   $('st-finder').checked = state.job.compare.skipFinderFiles !== false;
   $('st-office').checked = state.job.compare.skipOfficeTemp !== false;
   $('ov-filter').classList.remove('open');
+}
+
+// Folders the comparison could not read, said at once on a card: a line in
+// the status bar went unseen, and the run was refused only at SYNCHRONIZE.
+// What happens next depends on the mode (see unreadableProblem in the engine).
+function showUnreadable(errors) {
+  const bad = (errors || []).filter(e => e.fatal);
+  if (!bad.length || state.remoteRun) return;
+  const n = bad.length;
+  const next = isCompareOnly() ? 'What they hold is not in the comparison.'
+    : state.job.sync.variant === 'update'
+    ? 'UPDATE never removes anything: SYNCHRONIZE goes ahead without them, and nothing in them is copied.'
+    : 'SYNCHRONIZE is refused until they can be read: a folder that cannot be read looks empty, and the run could delete healthy files.';
+  const lines = bad.map(e => `${e.path}: ${e.message}`);
+  showError(`${fmtCount(n, true)} folder${n > 1 ? 's' : ''} could not be read`, lines[0]);
+  $('sum-h2').textContent = next;
+  $('sum-errors-body').innerHTML = lines.slice(0, 60).map(l => `<div class="err-item">${esc(l)}</div>`).join('') +
+    (n > 60 ? `<div class="err-item more">…and ${fmtCount(n - 60, true)} more: Copy gives the whole list.</div>` : '');
+  setCopyBlock('sum-errors-body', lines, copyHeader(`${n} folder${n > 1 ? 's' : ''} could not be read`));
 }
 
 function showError(title, msg) {
