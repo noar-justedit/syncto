@@ -151,7 +151,19 @@ class NativeFs {
   // comparison reports the first of two names that differ only by case, and
   // which one that is must not depend on which lstat happened to answer first.
   async readdir(p) {
-    const entries = await fs.promises.readdir(p, { withFileTypes: true });
+    let entries;
+    try { entries = await fs.promises.readdir(p, { withFileTypes: true }); }
+    catch (err) {
+      // Windows: a file system driver that lists nothing at all for an empty
+      // folder (not even "." and "..", as MacDrive does on APFS and HFS+)
+      // makes Windows answer "no file found", which reaches us as ENOENT.
+      // The folder is there and empty: read as such when it really is a folder.
+      if (err.code !== 'ENOENT' || this._platform !== 'win32') throw err;
+      let st = null;
+      try { st = await fs.promises.lstat(p); } catch (_) { throw err; }
+      if (!st.isDirectory()) throw err;
+      return [];
+    }
     const out = new Array(entries.length).fill(null);
     let next = 0;
     const worker = async () => {

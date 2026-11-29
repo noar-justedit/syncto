@@ -4,6 +4,18 @@ All notable changes to syncto are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [1.1.11] — 2026-11-29
+
+### Fixed
+
+- **Windows: empty folders on Mac drives read through MacDrive were reported
+  as unreadable** ("ENOENT: no such file or directory"), though Explorer opens
+  them. Such a driver returns nothing at all for an empty folder, and Windows
+  then answers "no file found". syncto now checks the folder itself: when it
+  is there and is a folder, it is read as empty. A folder that is really
+  missing is still an error. Reported by Manuel López (Sony `AXSTMP`
+  folders).
+
 ## [1.1.10] — 2026-11-29
 
 ### Changed
