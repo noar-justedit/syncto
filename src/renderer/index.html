@@ -203,7 +203,7 @@ color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
    double-click shows the pair alone in the grid. */
 .ov-pairhead[data-pair]{cursor:pointer;border-radius:var(--r-field);}
 .ov-pairhead[data-pair]:hover{color:var(--text2);}
-.ov-pairhead.picked{color:var(--text);box-shadow:var(--focus);}
+.ov-pairhead.picked{color:var(--text);box-shadow:inset 0 0 0 1px rgba(255,255,255,.38);}
 .ov-pairhead.scoped{color:var(--text);background:var(--ins);}
 .ov-pairhead .n{flex-shrink:0;min-width:15px;height:15px;padding:0 4px;border-radius:4px;
 background:var(--accent-d);border:1px solid var(--accent-g);color:#c9b8ff;
@@ -315,7 +315,6 @@ justify-content:center;gap:9px;text-transform:uppercase;}
 #btn-compare:not(:disabled){background:#1b1440;border-color:rgba(139,111,240,.5);color:#c9b8ff;
 box-shadow:inset 0 1px 0 rgba(255,255,255,.06);}
 #btn-compare:not(:disabled):hover{animation:btnGlowViolet 1.9s ease-in-out infinite;}
-#btn-sync{flex:1.5;}
 #btn-sync:not(:disabled){background:#0f2c1d;border-color:rgba(53,201,139,.45);color:var(--green);
 box-shadow:inset 0 1px 0 rgba(255,255,255,.06);}
 #btn-sync:not(:disabled):hover{animation:btnGlowGreen2 1.9s ease-in-out infinite;}
@@ -428,7 +427,7 @@ font-size:12px;color:var(--text);font-family:var(--mono);outline:none;width:180p
      red    = will be deleted  violet = will be renamed (detected move)   */
 #gridwrap{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 #gridhead,.grow{display:grid;align-items:center;
-grid-template-columns:28px minmax(0,var(--fL,1fr)) var(--szL,76px) var(--dtL,136px) 76px minmax(0,var(--fR,1fr)) var(--szR,76px) var(--dtR,136px);}
+grid-template-columns:28px minmax(0,var(--fL,1fr)) var(--szL,76px) var(--dtL,136px) 76px minmax(0,var(--fR,1fr)) var(--szR,76px) var(--dtR,136px) var(--stW,0px);}
 #gridhead{flex-shrink:0;height:29px;border-bottom:1px solid var(--border2);background:var(--bg2);
 font-size:9.5px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--text3);}
 #gridhead > div{padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -553,62 +552,13 @@ background:var(--card);transition:height .3s ease;
 display:flex;flex-direction:column;flex-shrink:0;}
 #bottombar.open{height:196px;}
 /* During a RUN the strip stays a strip: the list above it stays in view and
-   empties as the files land. Same elements and ids as the comparison strip;
-   the run only adds the passes and the direction of travel. */
+   fills as the files land. Same elements and ids as the comparison strip;
+   the run only adds its passes. */
 #content{position:relative;}
 #bottombar.open.run{height:auto;}
-#bottombar.run .pb-hd-text{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:4px;align-items:center;}
-#bottombar.run .pb-title{grid-column:1;grid-row:1;}
-#bottombar.run .pb-steps{grid-column:2;grid-row:1;margin:0;}
-#bottombar.run .pb-file{grid-column:1 / span 2;grid-row:2;}
-#bottombar.run .pb-flow{grid-column:1 / span 2;grid-row:3;display:flex;align-items:center;gap:12px;margin-top:2px;}
-#bottombar.run .pf-end{max-width:40%;padding:4px 10px;}
-#bottombar.run .pf-lane{max-width:180px;}
-/* Two folder names and a lane between them. Hidden in the strip at the bottom
-   of a comparison — there is no direction of travel during a comparison. */
-.pb-flow{display:none;}
-.pf-end{display:flex;align-items:center;gap:7px;padding:7px 13px;border-radius:8px;
-background:var(--bg3);border:1px solid var(--border);max-width:32%;transition:all .25s;}
-.pf-end svg{width:14px;height:14px;flex-shrink:0;opacity:.6;}
-.pf-name{font-family:var(--mono);font-size:12.5px;color:var(--text2);
-white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-/* The side being written to right now lights up — the animation says which
-   way, this says where it lands. */
-.pb-flow.to-right #pf-right,.pb-flow.to-left #pf-left{
-border-color:var(--flow-color,var(--green));background:var(--flow-dim,var(--green-d));}
-.pb-flow.to-right #pf-right .pf-name,.pb-flow.to-left #pf-left .pf-name{color:var(--text);}
-.pf-lane{position:relative;flex:1;max-width:260px;height:20px;overflow:hidden;}
-/* Three chevrons crossing the lane one after the other. They are drawn with
-   borders rather than an image so the colour follows the pass — green while
-   copying, blue while reading back. */
-.pf-lane::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;
-background:var(--border2);}
-.pf-chev{position:absolute;top:50%;width:9px;height:9px;margin-top:-5px;
-border-top:2px solid var(--flow-color,var(--green));
-border-right:2px solid var(--flow-color,var(--green));
-transform:rotate(45deg);opacity:0;}
-.pb-flow.to-right .pf-chev{animation:flowR 1.5s linear infinite;}
-.pb-flow.to-left  .pf-chev{animation:flowL 1.5s linear infinite;}
-.pb-flow.paused .pf-chev{animation-play-state:paused;opacity:.25;}
-.pf-chev:nth-child(2){animation-delay:.5s;}
-.pf-chev:nth-child(3){animation-delay:1s;}
-@keyframes flowR{
-  0%  {left:-6%;  opacity:0;}
-  15% {opacity:1;}
-  85% {opacity:1;}
-  100%{left:100%; opacity:0;}
-}
-@keyframes flowL{
-  0%  {left:100%; opacity:0;}
-  15% {opacity:1;}
-  85% {opacity:1;}
-  100%{left:-6%;  opacity:0;}
-}
-@media (prefers-reduced-motion:reduce){.pf-chev{animation:none!important;opacity:.7;left:46%;}}
 /* The chips under the grid describe a comparison that is no longer what is
    happening. While a run is on, the run is the only thing on screen. */
 #app.running #statusbar{display:none;}
-#app.running #bottom-controls{display:none;}
 /* The sidebar stays readable — you can still see which folders are being
    copied — but it stops taking clicks: unticking a folder in the middle of a
    run changes the plan on screen and nothing in the run, which is the worst of
@@ -624,9 +574,6 @@ transform:rotate(45deg);opacity:0;}
 /* (0.9.7) Same for the COMPARE panels while a copy runs: they scroll, nothing else. */
 #app.running #cmp-bar{pointer-events:none;opacity:.45;}
 #app.running .cmp-body{pointer-events:none;}
-.pb-track-top{height:4px;background:var(--bg3);overflow:hidden;flex-shrink:0;}
-.pb-fill{height:100%;background:linear-gradient(90deg,var(--pb-color,var(--green)),var(--pb-color2,#00ffaa));
-transition:width .4s ease,background .3s ease;box-shadow:0 0 8px var(--pb-glow,var(--green-g));}
 .pb-inner{flex:1;padding:11px 18px;display:flex;flex-direction:column;gap:8px;min-height:0;overflow:hidden;}
 .pb-hd{display:flex;align-items:center;gap:16px;}
 .pb-hd-text{flex:1;min-width:0;}
@@ -661,8 +608,7 @@ overflow:hidden;text-overflow:ellipsis;margin-top:3px;}
 transition:stroke-dashoffset .3s ease,stroke .3s ease;}
 .ring-txt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
 font-size:16px;font-weight:800;font-family:var(--mono);color:var(--text);}
-.pb-btns{display:grid;grid-template-columns:auto auto;gap:8px;flex-shrink:0;align-content:center;}
-.pb-btns #btn-skipcheck{grid-column:1 / -1;justify-content:center;}
+.pb-btns{display:flex;gap:8px;flex-shrink:0;align-self:flex-start;}
 .pb-stats{display:flex;gap:8px;margin-top:6px;}
 .sbox{flex:1;background:var(--bg2);border:1px solid var(--border);border-radius:var(--rs);
 padding:6px 9px;min-width:0;position:relative;overflow:hidden;}
@@ -672,7 +618,6 @@ padding:6px 9px;min-width:0;position:relative;overflow:hidden;}
 .slabel{font-size:10px;color:var(--text3);letter-spacing:.09em;text-transform:uppercase;}
 .sval{font-size:16px;font-weight:700;color:var(--text);font-family:var(--mono);margin-top:2px;
 white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.sval.serr{color:var(--red);}
 .sval .stot{color:var(--text3);font-weight:400;font-size:13px;}
 
 /* ── Modals ───────────────────────────────────── */
@@ -1044,6 +989,9 @@ box-shadow:0 6px 18px rgba(0,0,0,.4);pointer-events:none;animation:tipIn .12s ea
      only on this side, and its green = newer on this side. The one place the
      green does not mean "read back and verified" (Noar, 27/10/2026). */
   --yellow:#f2c94c; --yellow-d:rgba(242,201,76,.18);
+  /* (1.1.12) A comparison, its button and its strip: violet. Green and blue
+     are the run's two passes, copy and verify, as in ingesto (Noar). */
+  --cmp:#a880ff; --cmp-g:rgba(168,128,255,.45);
   --r-card:14px; --r-ins:11px; --r-field:8px; --r-badge:4px;
   --accent:#2cc4ea;
   /* Anything above that still asks for the old accent tints gets neutral
@@ -1130,8 +1078,11 @@ html,body{background:var(--page);}
    "the grid shows this one" is a surface, "picked for a batch" an outline. */
 .ov-row.sel,.ov-row.scoped,.ov-row.picked.scoped{background:var(--ins);box-shadow:none;}
 .ov-row.sel .ov-name,.ov-row.scoped .ov-name{color:var(--text);}
-.ov-row.picked{background:transparent;box-shadow:var(--focus);}
-.ov-row.picked.scoped{box-shadow:var(--focus);}
+/* Picked rows must read at a glance: a clear outline, a light tint and the
+   name in full white (the outline alone, at 18 %, was barely visible). */
+.ov-row.picked{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.38);}
+.ov-row.picked .ov-name{color:var(--text);}
+.ov-row.picked.scoped{background:var(--ins);box-shadow:inset 0 0 0 1px rgba(255,255,255,.38);}
 .ov-chk input,.grow .c-chk input{accent-color:var(--text2);}
 .ov-twist:hover{background:var(--ins);}
 .ov-pairhead .n,.grow-hdr .gh-num{min-width:0;height:auto;border:none;
@@ -1253,8 +1204,11 @@ html,body{background:var(--page);}
 .bigbtn{border:none;border-radius:var(--r-card);padding:16px;font-size:15px;}
 .bigbtn:disabled{background:var(--card);color:var(--text4);}
 /* Compare reads, it changes nothing: neutral information, blue. */
-#btn-compare:not(:disabled){background:#0f1d33;border:none;color:var(--blue);box-shadow:none;}
-#btn-compare:not(:disabled):hover{animation:btnGlowBlue 1.9s ease-in-out infinite;}
+/* COMPARE is violet: green and blue belong to the run's two passes (copy,
+   verify), as in ingesto, and a comparison must not look like either. */
+#btn-compare:not(:disabled){background:#1e1733;border:none;color:var(--cmp);box-shadow:none;}
+#btn-compare:not(:disabled):hover{animation:btnGlowCmp 1.9s ease-in-out infinite;}
+@keyframes btnGlowCmp{0%,100%{box-shadow:0 0 6px 0 rgba(168,128,255,.28)}50%{box-shadow:0 0 17px 2px rgba(168,128,255,.6)}}
 #btn-sync:not(:disabled){border:none;box-shadow:none;}
 #btn-sync.auto:not(:disabled){border:none;}
 @keyframes btnGlowBlue{0%,100%{box-shadow:0 0 6px 0 rgba(77,144,240,.28)}50%{box-shadow:0 0 17px 2px rgba(77,144,240,.6)}}
@@ -1262,11 +1216,7 @@ html,body{background:var(--page);}
 /* ── Progress: the strip under a comparison, the run view ──────────────── */
 #bottombar{border-top:none;}
 #bottombar.open{background:var(--card);border-radius:var(--r-card);margin-top:12px;}
-.pb-track-top{background:var(--ins);}
 .sbox{background:var(--ins);border:none;border-radius:var(--r-ins);}
-.pf-end{background:var(--ins);border:none;border-radius:var(--r-field);}
-.pb-flow.to-right #pf-right,.pb-flow.to-left #pf-left{
-  background:var(--flow-dim,var(--green-d));box-shadow:inset 0 0 0 1px var(--flow-color,var(--green));}
 .pb-step{background:var(--ins);border:none;border-radius:var(--r-badge);}
 /* The dot and the tick now live in a wrapper (the chips are built once per
    run and only their classes change afterwards). An inline wrapper would give
@@ -1439,16 +1389,15 @@ body.cmpmode #auto-switch + .slider,body.cmpmode .autorow{opacity:.35;pointer-ev
 .cmp-foot{padding:6px 14px 9px;font-size:11px;color:var(--text3);min-height:14px;}
 .cmp-foot b{font-weight:800;} .cmp-foot .o{color:var(--yellow);} .cmp-foot .n{color:var(--green);}
 .stat.y{color:var(--yellow);} .stat.on.y{color:var(--yellow);}
-/* VERIFY: on the modes line, apart from the four. */
+/* COMPARE: on the modes line, apart from the four. */
 .modes-row .modes-sep{flex:0 0 1px;align-self:stretch;margin:4px 6px;background:var(--text4);opacity:.5;}
-.modes-row #btn-verify{flex:0 0 auto;padding-right:18px;}
 /* (0.9.7) At the narrowest window (1040 px) the four mode names were cut
    ("2 WA", "MIRI") since COMPARE joined the row: tighter, smaller, whole. */
 @media (max-width:1240px){
   .modes-row{gap:2px;}
   #syncmodes .mbtn{padding:8px 7px;gap:7px;}
   #syncmodes .mbadge{font-size:12.5px;padding:3px 4px;letter-spacing:.02em;}
-  .modes-row #var-compare,.modes-row #btn-verify{padding-right:8px;}
+  .modes-row #var-compare{padding-right:8px;}
   .modes-row .modes-sep{margin:4px 2px;}
   /* The COMPARE panels are narrow there too: the date column goes, the name
      keeps the room (the tooltip still says which side is newer). */
@@ -1456,7 +1405,7 @@ body.cmpmode #auto-switch + .slider,body.cmpmode .autorow{opacity:.35;pointer-ev
   .cmp-row .dt,.cmp-cols > :nth-child(3){display:none;}
 }
 @media (max-width:1120px){
-  #syncmodes .mbtn:not(#var-compare):not(#btn-verify) .mico{display:none;}
+  #syncmodes .mbtn:not(#var-compare) .mico{display:none;}
 }
 /* (0.9.7) A short window left the COMPARE panels 0 px high: they keep room
    for a dozen rows, and the column scrolls instead. */
@@ -1469,8 +1418,6 @@ body.cmpmode #content{padding:0 0 26px 12px;margin:0 0 -26px -12px;}
 #split-sb,#footer{position:relative;z-index:2;}
 body.cmpmode #gridwrap{min-height:330px;flex-shrink:0;flex-basis:auto;}
 @media (min-height:900px){ body.cmpmode #gridwrap{flex:1;min-height:330px;} }
-#btn-verify .mico{color:var(--text2);background:rgba(255,255,255,.06);border-radius:var(--r-field);}
-#btn-verify:hover .mbadge{color:var(--text);}
 /* When it finishes: an icon in the title bar and a four-line menu. Grey when
    nothing will happen, orange when the machine will act on its own. */
 .after-wrap{position:relative;display:flex;}
@@ -1499,16 +1446,12 @@ body.cmpmode #gridwrap{min-height:330px;flex-shrink:0;flex-basis:auto;}
 .ntfy-grid .ntfy-qr{width:96px;height:96px;margin-bottom:10px;}
 /* ── A run you cannot miss (0.8.3) — and a comparison, the same way ─────
    .live is set on the strip whenever something is working: a comparison
-   (blue, like its button), a run (green, blue while reading back).
-   The strip wears the colour of the pass (green copying, blue reading back)
-   as an outline that breathes, the title is big with a beating dot, the ring
-   and its percentage are twice the size, and the bar at the top moves. All of
-   it stops when the run is paused: a still strip is a strip that is waiting. */
+   (violet, like its button), a run (green, blue while verifying).
+   The strip wears the colour of the pass as a still outline (1.2.0: it
+   breathed), the title is big with a beating dot, the ring and its
+   percentage are large. A paused strip is grey and nothing beats. */
 #bottombar.open.live{height:auto;}
-#bottombar.live{box-shadow:inset 0 0 0 2px var(--pb-color,var(--green));
-  animation:runglow 2.2s ease-in-out infinite;}
-@keyframes runglow{0%,100%{box-shadow:inset 0 0 0 2px var(--pb-color,var(--green)),0 0 0 0 transparent;}
-  50%{box-shadow:inset 0 0 0 2px var(--pb-color,var(--green)),0 0 26px 0 var(--pb-glow,var(--green-g));}}
+#bottombar.live{box-shadow:inset 0 0 0 2px var(--pb-color,var(--green));}
 #bottombar.live .pb-inner{padding:16px 22px 14px;}
 #bottombar.live .pb-hd{gap:22px;}
 #bottombar.live .pb-pct-ring{width:116px;height:116px;}
@@ -1519,17 +1462,11 @@ body.cmpmode #gridwrap{min-height:330px;flex-shrink:0;flex-basis:auto;}
   background:currentColor;flex-shrink:0;animation:pbpulse 1.1s ease-in-out infinite;}
 #bottombar.live .pb-steps .pb-step{font-size:11px;padding:4px 11px;}
 #bottombar.live .pb-file{font-size:13.5px;color:var(--text2);}
-#bottombar.live .pb-track-top{height:7px;margin:2px 2px 0;border-radius:var(--r-card) var(--r-card) 0 0;}
-#bottombar.live .pb-fill{position:relative;overflow:hidden;}
-#bottombar.live .pb-fill::after{content:'';position:absolute;inset:0;
-  background:repeating-linear-gradient(-45deg,rgba(255,255,255,.22) 0 10px,transparent 10px 20px);
-  background-size:28px 100%;animation:runstripes .8s linear infinite;}
-@keyframes runstripes{from{background-position:0 0;}to{background-position:28px 0;}}
-#bottombar.live.paused,#bottombar.live.paused .pb-title::before,#bottombar.live.paused .pb-fill::after{animation:none;}
+#bottombar.live.paused .pb-title::before{animation:none;}
 #bottombar.live.paused{box-shadow:inset 0 0 0 2px var(--text3);}
 #bottombar.live.paused .pb-title,#bottombar.live.paused .ring-txt{color:var(--text2);}
 @media (prefers-reduced-motion:reduce){
-  #bottombar.live,#bottombar.live .pb-title::before,#bottombar.live .pb-fill::after{animation:none;}
+  #bottombar.live .pb-title::before{animation:none;}
 }
 /* Column widths: a grip on the left edge of each Size and Date heading.
    Drag it left to widen the column; double-click to put it back. */
@@ -1543,16 +1480,7 @@ body.cmpmode #gridwrap{min-height:330px;flex-shrink:0;flex-basis:auto;}
   background:rgba(77,144,240,.12);box-shadow:inset 0 0 0 1px rgba(77,144,240,.6);}
 body.lassoing,body.lassoing *{user-select:none !important;cursor:default !important;}
 body.lassoing .tooltip-float{display:none !important;}
-/* (0.8.7) The run's two rings: outer = the whole run, inner = the pass. */
-.ring-all{stroke:var(--text2);stroke-linecap:round;transition:stroke-dashoffset .2s ease;}
-#bottombar:not(.run) .ring-all,#bottombar:not(.run) .ring-all-track,#bottombar:not(.run) .ring-sub{display:none;}
-.ring-txt{flex-direction:column;line-height:1;}
-.ring-sub{font-size:9.5px;font-weight:700;letter-spacing:.08em;color:var(--text2);margin-top:5px;}
-#bottombar.live.run .ring-txt{font-size:26px;}
-#bottombar.live.paused .ring-all{stroke:var(--text3);}
 /* (0.8.8) Review of 09/10/2026. */
-/* ERRORS is red only when there is one. */
-.sval.serr.zero{color:var(--text);}
 /* A disabled button looks disabled. */
 .m-btn:disabled,.m-btn:disabled:hover{opacity:.42;cursor:default;filter:saturate(.3);}
 /* Conflicts are to decide: orange. Red stays for what will be deleted. */
@@ -1570,13 +1498,9 @@ body.lassoing .tooltip-float{display:none !important;}
 .set-row .srv-row2 input.portx{flex:0 0 82px;width:82px;}
 .srow .s-name{flex:1 1 auto;min-width:40px;}
 .srow .host{flex-shrink:1;min-width:0;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-/* Run strip: the steps wrap instead of pushing the file line under PAUSE and
-   STOP; the file line is cut with an ellipsis. */
+/* Run strip: the steps wrap rather than run under PAUSE and STOP. */
 #bottombar.run .pb-hd-text{min-width:0;}
 #bottombar.run .pb-steps{flex-wrap:wrap;row-gap:4px;min-width:0;}
-#bottombar.run .pb-file{min-width:0;overflow:hidden;text-overflow:ellipsis;}
-/* Top bar in the colours of the charter. */
-.pb-fill{background:linear-gradient(90deg,var(--pb-color,var(--green)),var(--pb-color2,var(--green)));}
 /* (1.1.4) RETRYING: the strip in orange while it waits to try a file again. */
 #bottombar.retrying .pb-title{color:var(--orange);}
 /* (1.1.5) Settings: a card per category, its title on a bar of its own with
@@ -1641,25 +1565,81 @@ body.lassoing .tooltip-float{display:none !important;}
 /* Short windows: the strip loses its decoration before the list loses rows. */
 @media (max-height:760px){
   #bottombar.live .pb-pct-ring{width:76px;height:76px;}
-  #bottombar.live.run .ring-txt{font-size:17px;}
-  #bottombar.live .ring-sub{font-size:8px;margin-top:3px;}
+  #bottombar.live .ring-txt{font-size:19px;}
   #bottombar.live .pb-title{font-size:20px;}
-  #bottombar.run .pb-flow{display:none;}
   #bottombar.live .sval{font-size:14px;}
-}
-/* Narrow windows: the steps go under the title, on one line, instead of
-   stacking one per line beside it. */
-@media (max-width:1200px){
-  #bottombar.run .pb-hd-text{grid-template-columns:minmax(0,1fr);}
-  #bottombar.run .pb-steps{grid-column:1;grid-row:2;flex-wrap:nowrap;}
-  #bottombar.run .pb-file{grid-column:1;grid-row:3;}
-  #bottombar.run .pb-flow{grid-column:1;grid-row:4;}
 }
 /* Short windows, during a run: the toolbar (whose controls are locked while a
    run goes on) gives its height to the strip and the list. */
 @media (max-height:760px){
   #app.running #toolbar{display:none;}
 }
+/* ── 1.2.0: the action row, the list during a run, the run strip ───────── */
+/* The action row (1.2.2): COMPARE, SYNCHRONIZE and INTEGRITY, the same size,
+   centred, always at the bottom of the window (also during a run, disabled).
+   The comparison's counts are back at the foot of the list's card. */
+#actionrow{align-items:center;justify-content:center;gap:10px;}
+/* During a run the counts under the list are hidden: the list's card keeps its rounded foot. */
+#app.running #gridwrap{border-radius:0 0 var(--r-card) var(--r-card);}
+#actionrow .bigbtn{flex:0 0 210px;height:40px;padding:0 12px;font-size:12.5px;letter-spacing:.1em;border-radius:var(--r-ins);border:1px solid transparent;}
+#actionrow .bigbtn svg{width:16px;height:16px;}
+#btn-verify:not(:disabled){background:var(--raise);color:var(--text2);}
+#btn-verify:not(:disabled):hover{color:var(--text);}
+@media (max-width:1200px){ #actionrow .bigbtn{flex-basis:170px;font-size:11.5px;letter-spacing:.06em;gap:6px;} }
+/* The next step breathes, like INSERT YOUR CARD in ingesto: a lighter tint, a
+   thin outline in its colour, a glow that rises and falls every 1.9 s. One
+   button at most (renderNextStep). Still, with its outline, when the system
+   asks for less motion. */
+#btn-compare.next:not(:disabled){background:#251c40;border-color:rgba(168,128,255,.5);color:#c2a6ff;animation:glowNextCmp 1.9s ease-in-out infinite;}
+#btn-sync.next:not(:disabled){background:#123622;border-color:rgba(53,201,139,.5);color:#4ee0a0;animation:glowNextSync 1.9s ease-in-out infinite;}
+@keyframes glowNextCmp{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 6px 0 rgba(168,128,255,.32);}
+  50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 18px 2px rgba(168,128,255,.75);}}
+@keyframes glowNextSync{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 6px 0 rgba(53,201,139,.32);}
+  50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 18px 2px rgba(53,201,139,.75);}}
+@media (prefers-reduced-motion:reduce){ #btn-compare.next,#btn-sync.next{animation:none;} }
+/* The footer (1.2.2), as in Noar's other apps: the version on the left, the
+   just edit. wordmark on the right, a link to just-edit.fr. The wordmark takes
+   the footer's text colour; the violet is the brand's. */
+.je-link{display:flex;align-items:center;cursor:pointer;color:var(--text3);opacity:.85;flex-shrink:0;
+  border:none;background:none;padding:0;transition:color .15s,opacity .15s;}
+.je-link:hover{color:var(--text);opacity:1;}
+.je-logo{height:13px;width:auto;display:block;}
+/* During a run each row fills as its file is copied (green), verified (blue)
+   or deleted (red), as in ingesto, and stays until the run ends. The STATE
+   column exists during a run only (0 px wide otherwise). */
+#gridwrap{--stW:0px;}
+#app.running #gridwrap{--stW:112px;}
+#gridhead > .c-st,.grow > .c-st{padding:0;text-align:right;}
+#app.running #gridhead > .c-st,#app.running .grow > .c-st{padding:0 12px 0 4px;}
+.grow > .c-st{font-family:var(--mono);font-size:10.5px;color:var(--text3);}
+.grow > .c-st.st-copy,.grow > .c-st.st-verified{color:var(--green);}
+.grow > .c-st.st-verify{color:var(--blue);}
+.grow > .c-st.st-del,.grow > .c-st.st-err{color:var(--red);}
+.grow{position:relative;isolation:isolate;}
+.grow > .rfill{position:absolute;inset:0;padding:0;z-index:-1;pointer-events:none;
+  transform-origin:left center;transition:transform .4s linear,background-color .4s;}
+.rfill.ph-copy,.rfill.ph-copied{background:rgba(53,201,139,.18);}
+.rfill.ph-verify{background:rgba(77,144,240,.18);}
+.rfill.ph-verified,.rfill.ph-done{background:rgba(53,201,139,.13);}
+.rfill.ph-del{background:rgba(242,85,90,.13);}
+.rfill.ph-err{background:rgba(242,85,90,.2);}
+/* The plan's light tint goes during a run: the fill alone says where a row is. */
+#app.running .grow:not(.grow-hdr){background:transparent;}
+/* The run strip: one ring, the title with the error badge, the steps (the
+   one going on carries its percentage), three buttons alike, five tiles. */
+.pb-title-row{display:flex;align-items:center;gap:12px;min-width:0;}
+.pb-err{border:none;border-radius:var(--r-badge);padding:3px 9px;background:var(--red-d);color:var(--red);
+  font-family:var(--font);font-size:11px;font-weight:800;letter-spacing:.08em;cursor:pointer;white-space:nowrap;}
+.pb-err:hover{background:rgba(242,85,90,.26);}
+.pb-step .pct{font-family:var(--mono);letter-spacing:0;margin-left:5px;}
+.pb-file:empty{display:none;}
+.pb-btns .tbtn{width:120px;height:36px;justify-content:center;}
+.pb-btns .tbtn.stop{animation:none;}
+.pb-stats{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(4,minmax(0,1fr));}
+#s-pair{font-size:14px;}
+#s-pair .pf-arrow{color:var(--text3);margin:0 6px;}
+#s-pair.to-left .pf-arrow,#s-pair.to-right .pf-arrow{color:var(--pb-color,var(--green));}
+@media (max-width:1200px){ .pb-btns .tbtn{width:auto;padding:0 12px;} }
 </style>
 </head>
 <body>
@@ -1790,12 +1770,6 @@ body.lassoing .tooltip-float{display:none !important;}
         <div class="mbadge-row"><div class="mbadge">COMPARE</div><span class="msel">Selected</span></div>
       </div>
     </button>
-    <button class="mbtn" id="btn-verify" data-tip="Verify a folder against its syncto checksum list">
-      <span class="mico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg></span>
-      <div class="minfo">
-        <div class="mbadge-row"><div class="mbadge">VERIFY</div></div>
-      </div>
-    </button>
   </div>
 </div>
 
@@ -1839,7 +1813,7 @@ body.lassoing .tooltip-float{display:none !important;}
   </div>
   <!-- (1.1.5) In the toolbar, not in Settings: turned on and off from one run
        to the next (Noar). -->
-  <div class="tgroup"><label>Read back</label>
+  <div class="tgroup"><label>Verify</label>
     <div class="autorow" data-tip="Every copy is read again and compared with the fingerprint taken while writing (xxHash64). Off: faster, and no proof that the copies are intact.">
       <label class="switch"><input type="checkbox" id="readback-switch" checked><span class="slider"></span></label>
     </div>
@@ -1880,6 +1854,7 @@ body.lassoing .tooltip-float{display:none !important;}
     <div class="side-r pane-r hd-big">Destination</div>
     <div class="side-r num-h" data-col="szR">Size</div>
     <div class="side-r" data-col="dtR">Date</div>
+    <div class="c-st">State</div>
   </div>
   <div id="gridscroll" style="display:none">
     <div id="gridspacer"><div id="gridbody"></div></div>
@@ -1941,56 +1916,36 @@ body.lassoing .tooltip-float{display:none !important;}
   <span class="status-note" id="status-note"></span>
 </div>
 
-<!-- ── Bottom controls — copy modes (ingesto design) + big actions ── -->
-<div id="bottom-controls">
-  <div id="actionrow">
-    <button class="bigbtn" id="btn-compare">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>
-      COMPARE
-    </button>
-    <button class="bigbtn" id="btn-sync" disabled>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10v4h4"/><path d="m12 14 1.535-1.605a5 5 0 0 1 8 1.5"/><path d="M22 22v-4h-4"/><path d="m22 18-1.535 1.605a5 5 0 0 1-8-1.5"/><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v.5"/></svg>
-      SYNCHRONIZE
-    </button>
-  </div>
-</div>
-
 <!-- ── Progress ─────────────────────────────────────────────────── -->
 <div id="bottombar">
-  <div class="pb-track-top"><div class="pb-fill" id="pb-fill" style="width:0%"></div></div>
   <div class="pb-inner">
     <div class="pb-hd">
+      <!-- (1.2.0) One ring, one figure: the whole run (every pair, copy and
+           verify together), or the comparison. The pass going on has its own
+           percentage in its step chip. -->
       <div class="pb-pct-ring">
-        <!-- (0.8.7) Two rings during a run: the outer one is the whole run,
-             copy and read-back together; the inner one is the pass going on,
-             each from 0 to 100 %. A comparison shows the inner one only. -->
         <svg viewBox="0 0 72 72">
-          <circle cx="36" cy="36" r="33.5" fill="none" stroke-width="3" class="ring-track ring-all-track"/>
-          <circle cx="36" cy="36" r="33.5" fill="none" stroke-width="3" class="ring-all" id="pb-ring-all"
-                  stroke-dasharray="210.5" stroke-dashoffset="210.5" transform="rotate(-90 36 36)"/>
           <circle cx="36" cy="36" r="27" fill="none" stroke-width="6" class="ring-track"/>
           <circle cx="36" cy="36" r="27" fill="none" stroke-width="6" class="ring-fill" id="pb-ring"
                   stroke-dasharray="169.6" stroke-dashoffset="169.6" transform="rotate(-90 36 36)"/>
         </svg>
-        <div class="ring-txt"><span id="pb-pct">0%</span><span class="ring-sub" id="pb-pct-all"></span></div>
+        <div class="ring-txt"><span id="pb-pct">0%</span></div>
       </div>
       <div class="pb-hd-text">
-        <div class="pb-title" id="pb-title">Working…</div>
+        <div class="pb-title-row">
+          <div class="pb-title" id="pb-title">Working…</div>
+          <!-- Errors so far, only when there is one; a click shows the first
+               failed row in the list. -->
+          <button class="pb-err" id="pb-err" style="display:none"></button>
+        </div>
         <!-- The passes this run will make, in order, so the verification is
              something you were told about before it starts — not a phase that
              appears out of nowhere and looks like a stall. -->
         <div class="pb-steps" id="pb-steps"></div>
-        <div class="pb-file" id="pb-file" data-cut="">—</div>
-        <!-- Which way the files are going, right now. In a two-way run the
-             direction changes from one file to the next, and no number on
-             this screen says which way the last one went. -->
-        <div class="pb-flow" id="pb-flow">
-          <div class="pf-end" id="pf-left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg><span class="pf-name" id="pf-left-name">—</span></div>
-          <div class="pf-lane" id="pf-lane">
-            <span class="pf-chev"></span><span class="pf-chev"></span><span class="pf-chev"></span>
-          </div>
-          <div class="pf-end" id="pf-right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg><span class="pf-name" id="pf-right-name">—</span></div>
-        </div>
+        <!-- A line for what the figures cannot say: the folder being scanned,
+             a retry, a lock being waited for. Empty (and hidden) while files
+             are copied: the list shows them. -->
+        <div class="pb-file" id="pb-file" data-cut=""></div>
       </div>
       <div class="pb-btns">
         <button class="tbtn" id="btn-pause">
@@ -2001,8 +1956,8 @@ body.lassoing .tooltip-float{display:none !important;}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>
           STOP
         </button>
-        <!-- (1.1.2) During the read-back only: stops it, the run goes on to
-             its end. Under PAUSE and STOP, which act on the whole run. -->
+        <!-- (1.1.2) During the verification only: stops it, the run goes on
+             to its end. -->
         <button class="tbtn skip" id="btn-skipcheck" style="display:none">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></svg>
           SKIP CHECK
@@ -2010,6 +1965,10 @@ body.lassoing .tooltip-float{display:none !important;}
       </div>
     </div>
     <div class="pb-stats">
+      <!-- The pair going on, and which way the files go (it changes from one
+           file to the next in a two-way run). -->
+      <div class="sbox sbox-pair"><div class="slabel" id="s-pair-lbl">Folders</div>
+        <div class="sval" id="s-pair"><span id="pf-left-name">—</span><span class="pf-arrow" id="pf-arrow">→</span><span id="pf-right-name">—</span></div></div>
       <div class="sbox"><div class="slabel" id="s-files-lbl">Files</div><div class="sval" id="s-files">—</div></div>
       <div class="sbox"><div class="slabel" id="s-size-lbl">Data remaining</div><div class="sval" id="s-size">—</div></div>
       <div class="sbox">
@@ -2017,9 +1976,30 @@ body.lassoing .tooltip-float{display:none !important;}
         <div class="slabel" id="s-spd-lbl">Speed</div><div class="sval" id="s-spd">—</div>
       </div>
       <div class="sbox"><div class="slabel" id="s-eta-lbl">ETA</div><div class="sval" id="s-eta">—</div></div>
-      <div class="sbox" id="s-del-box"><div class="slabel">Removed</div><div class="sval" id="s-del">0</div></div>
-      <div class="sbox"><div class="slabel">Errors</div><div class="sval serr" id="s-err">0</div></div>
     </div>
+  </div>
+</div>
+
+<!-- ── Bottom controls: the three actions ─────────────────────────── -->
+<!-- (1.2.2) Centred, the same size, and always in the same place at the
+     bottom of the window: the strip of a comparison or a run opens ABOVE
+     them, and during a run they stay, disabled. The next step breathes, like
+     ingesto's INSERT YOUR CARD. INTEGRITY came down from the modes row in
+     1.2.0: it is an action on a folder, not a way to synchronize. -->
+<div id="bottom-controls">
+  <div id="actionrow">
+    <button class="bigbtn" id="btn-compare">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>
+      COMPARE
+    </button>
+    <button class="bigbtn" id="btn-sync" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10v4h4"/><path d="m12 14 1.535-1.605a5 5 0 0 1 8 1.5"/><path d="M22 22v-4h-4"/><path d="m22 18-1.535 1.605a5 5 0 0 1-8-1.5"/><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v.5"/></svg>
+      SYNCHRONIZE
+    </button>
+    <button class="bigbtn" id="btn-verify" data-tip="Check that a folder is still intact, against its syncto checksum list">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+      INTEGRITY
+    </button>
   </div>
 </div>
 
@@ -2028,9 +2008,10 @@ body.lassoing .tooltip-float{display:none !important;}
 
 <!-- ── Footer ───────────────────────────────────────────────────── -->
 <div id="footer">
-  <div class="fc"><span id="footer-ver">v0.0.0</span> · <a id="footer-gh">github</a></div>
+  <div class="fc"><span id="footer-ver">v0.0.0</span></div>
   <div style="flex:1"></div>
   <div class="fc" id="footer-auto"></div>
+  <button class="je-link" id="footer-je" data-tip="just-edit.fr" aria-label="just edit, www.just-edit.fr"><svg class="je-logo" viewBox="32.84 200.98 446.63 110.05" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Just Edit"><path fill="currentColor" d="M32.84,308.87v-12.2c0-1.43.39-2.15,1.18-2.15,2.62,0,4.47-.65,5.56-1.94,1.09-1.29,1.64-3.3,1.64-6.02v-59.07c0-1.43.72-2.15,2.15-2.15h13.87c1.43,0,2.15.72,2.15,2.15v59.13c0,7.85-2.09,13.88-6.26,18.09-4.18,4.21-10.22,6.32-18.14,6.32-1.43,0-2.15-.72-2.15-2.15Z"/><path fill="currentColor" d="M118.34,225.33h13.98c1.43,0,2.15.72,2.15,2.15v60.74c0,1.43-.72,2.15-2.15,2.15h-10.7c-1.18,0-2.01-.56-2.47-1.67l-2.31-5.54c-2.51,2.4-5.61,4.38-9.3,5.94-3.69,1.56-7.22,2.34-10.59,2.34-5.27,0-9.89-1.2-13.87-3.6s-7.06-5.8-9.25-10.19c-2.19-4.39-3.28-9.47-3.28-15.24v-34.94c0-1.43.72-2.15,2.15-2.15h13.98c1.43,0,2.15.72,2.15,2.15v32.9c0,2.87.53,5.39,1.59,7.55,1.06,2.17,2.54,3.84,4.46,5.03s4.15,1.77,6.69,1.77c2.69,0,5.15-.64,7.39-1.91,2.24-1.27,4-2.95,5.29-5.03s1.94-4.28,1.94-6.61v-33.7c0-1.43.72-2.15,2.15-2.15Z"/><path fill="currentColor" d="M155.22,289.43c-4.28-1.7-8.29-4.2-12.01-7.5-.57-.46-.86-.98-.86-1.56,0-.46.2-.95.59-1.45l7.26-9.08c.5-.61,1.02-.91,1.56-.91.39,0,.88.2,1.45.59,2.62,1.97,5.2,3.49,7.77,4.57,2.56,1.08,5.15,1.61,7.77,1.61,1.79,0,3.23-.35,4.3-1.05,1.07-.7,1.61-1.69,1.61-2.98,0-.86-.31-1.65-.94-2.37s-1.71-1.44-3.25-2.18c-1.54-.73-3.73-1.59-6.56-2.55-5.41-1.83-9.87-4.32-13.38-7.47-3.51-3.15-5.27-7.49-5.27-13.01,0-3.51.87-6.77,2.61-9.78,1.74-3.01,4.39-5.44,7.96-7.28,3.57-1.85,7.95-2.77,13.14-2.77,3.58,0,7.26.71,11.05,2.12,3.78,1.42,7.12,3.52,10.02,6.32.5.5.75,1,.75,1.5,0,.43-.25.93-.75,1.5l-8.49,8.76c-.47.5-.97.75-1.51.75-.47,0-.97-.21-1.5-.65-1.47-1.18-3.09-2.16-4.86-2.93-1.77-.77-3.54-1.16-5.29-1.16s-3.22.34-4.17,1.02c-.95.68-1.42,1.61-1.42,2.79,0,.82.35,1.57,1.05,2.23s1.82,1.33,3.36,1.99c1.54.66,3.69,1.44,6.45,2.34,5.91,1.9,10.48,4.44,13.71,7.63,3.23,3.19,4.84,7.51,4.84,12.96,0,3.55-.91,6.89-2.71,10.02-1.81,3.14-4.44,5.67-7.9,7.61-3.46,1.93-7.55,2.9-12.28,2.9-5.09,0-9.77-.85-14.06-2.55Z"/><path fill="currentColor" d="M216.93,290.37h-13.98c-1.43,0-2.15-.72-2.15-2.15v-45.96h-5.38c-1.43,0-2.15-.72-2.15-2.15v-12.63c0-1.43.72-2.15,2.15-2.15h5.27v-11.72c0-1.33.65-2.11,1.94-2.37l14.14-2.74c.14-.03.32-.05.54-.05.57,0,1.02.18,1.34.54.32.36.48.84.48,1.45v14.89h10.11c1.43,0,2.15.72,2.15,2.15v12.63c0,1.43-.72,2.15-2.15,2.15h-10.16v45.96c0,1.43-.72,2.15-2.15,2.15Z"/><path fill="#5936d8" d="M264.28,287.42c-5.16-3.04-9.18-7.15-12.07-12.31-2.88-5.16-4.33-10.79-4.33-16.88s1.37-11.83,4.11-17.01c2.74-5.18,6.57-9.3,11.48-12.36,4.91-3.06,10.48-4.6,16.72-4.6,6.74,0,12.58,1.45,17.52,4.35,4.94,2.9,8.72,6.92,11.32,12.04,2.6,5.13,3.9,10.95,3.9,17.47,0,1.43-.07,2.85-.21,4.25-.14,1.33-.9,1.99-2.26,1.99h-43.81c1.18,3.58,3.21,6.38,6.07,8.39,2.87,2.01,6.13,3.01,9.78,3.01,2.33,0,4.43-.33,6.32-1,1.88-.66,3.72-1.62,5.51-2.88.47-.36.93-.54,1.4-.54.57,0,1.09.32,1.56.97l6.61,9.41c.32.47.48.91.48,1.34,0,.61-.29,1.15-.86,1.61-2.97,2.33-6.3,4.13-9.97,5.4-3.67,1.27-7.61,1.91-11.8,1.91-6.49,0-12.31-1.52-17.47-4.57ZM289.71,242.75c-2.44-1.9-5.41-2.85-8.92-2.85s-6.42.97-8.95,2.9c-2.53,1.93-4.31,4.64-5.35,8.12h28.38c-1-3.55-2.72-6.27-5.16-8.17Z"/><path fill="#5936d8" d="M367.9,206.25h13.98c1.43,0,2.15.72,2.15,2.15v79.82c0,1.43-.72,2.15-2.15,2.15h-10.7c-1.18,0-2.01-.56-2.47-1.67l-1.34-3.22c-4.48,4.19-10.11,6.29-16.88,6.29-6.13,0-11.77-1.51-16.93-4.54-5.16-3.03-9.25-7.13-12.26-12.31-3.01-5.18-4.52-10.85-4.52-17.01s1.51-11.76,4.54-16.91c3.03-5.14,7.12-9.22,12.28-12.23,5.16-3.01,10.79-4.52,16.88-4.52s11.07,1.63,15.27,4.89v-20.75c0-1.43.72-2.15,2.15-2.15ZM358.95,272.23c2.45-1.38,4.39-3.3,5.81-5.75,1.41-2.45,2.12-5.22,2.12-8.3s-.7-5.92-2.1-8.41c-1.4-2.49-3.32-4.45-5.75-5.89-2.44-1.43-5.14-2.15-8.12-2.15s-5.67.71-8.09,2.12c-2.42,1.42-4.32,3.38-5.7,5.89-1.38,2.51-2.07,5.32-2.07,8.44s.68,5.9,2.04,8.33c1.36,2.44,3.23,4.35,5.62,5.72,2.38,1.38,5.08,2.07,8.09,2.07s5.69-.69,8.14-2.07Z"/><path fill="#5936d8" d="M412.71,290.37h-13.98c-1.43,0-2.15-.72-2.15-2.15v-60.74c0-1.43.72-2.15,2.15-2.15h13.98c1.43,0,2.15.72,2.15,2.15v60.74c0,1.43-.72,2.15-2.15,2.15Z"/><path fill="#5936d8" d="M444.13,290.37h-13.98c-1.43,0-2.15-.72-2.15-2.15v-45.96h-5.38c-1.43,0-2.15-.72-2.15-2.15v-12.63c0-1.43.72-2.15,2.15-2.15h5.27v-11.72c0-1.33.65-2.11,1.94-2.37l14.14-2.74c.14-.03.32-.05.54-.05.57,0,1.02.18,1.34.54.32.36.48.84.48,1.45v14.89h10.11c1.43,0,2.15.72,2.15,2.15v12.63c0,1.43-.72,2.15-2.15,2.15h-10.16v45.96c0,1.43-.72,2.15-2.15,2.15Z"/><path fill="currentColor" d="M43.21,200.98h14.24c1.19,0,2.15.96,2.15,2.15v12.63c0,1.19-.96,2.15-2.15,2.15h-14.24c-1.19,0-2.15-.96-2.15-2.15v-12.63c0-1.19.96-2.15,2.15-2.15Z"/><path fill="#5936d8" d="M398.62,201.41h14.24c1.19,0,2.15.96,2.15,2.15v12.63c0,1.19-.96,2.15-2.15,2.15h-14.24c-1.19,0-2.15-.96-2.15-2.15v-12.63c0-1.19.96-2.15,2.15-2.15Z"/><path fill="currentColor" d="M461.75,272.28h14.24c1.19,0,2.15.96,2.15,2.15v12.63c0,1.19-.96,2.15-2.15,2.15h-14.24c-1.19,0-2.15-.96-2.15-2.15v-12.63c0-1.19.96-2.15,2.15-2.15Z" transform="translate(-41.63 85.68) rotate(-10)"/></svg></button>
 </div>
 
 </div><!-- /#app -->
@@ -2471,7 +2452,7 @@ body.lassoing .tooltip-float{display:none !important;}
 <!-- ══ Verify ═════════════════════════════════════════════════════ -->
 <div class="ov" id="ov-verify">
   <div class="mcard sm" style="text-align:center">
-    <div class="m-h1" id="vf-title">Verifying…</div>
+    <div class="m-h1" id="vf-title">Checking integrity…</div>
     <div class="vf-ring-wrap">
       <svg viewBox="0 0 150 150">
         <circle cx="75" cy="75" r="63" fill="none" stroke-width="9" class="ring-track"/>

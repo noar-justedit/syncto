@@ -176,7 +176,6 @@ class SyncRunner {
    *   },
    *   token: { cancelled, paused },
    *   onProgress(fn),
-   *   onRowDone(),                  // a row finished: the visible list changed
    *   trashItem(fsx, absPath) -> Promise<bool>
    * }
    */
@@ -188,12 +187,16 @@ class SyncRunner {
     this.stamp = runTimestamp();
 
     this.applied   = new Map();
+    // What the window draws on each row during the run (1.2.0): `rs` on the
+    // node, { p: pass, f: fraction done }. A previous run's marks go.
+    for (const n of (ctx.nodes || [])) if (n.rs) n.rs = null;
     this.toVerify  = [];     // filled by the copy pass, drained by the verify pass
     // Every file this run wrote, per side and in that side's own spelling,
     // read back or not: their old lines in the checksum list are out of date.
     this.written   = { left: new Set(), right: new Set() };
     this.retries   = new Set();  // retry waits in progress, one per lane at most
     this.keptForBin = new Set(); // folders left in place: only a recycle bin in them
+    this.notDeleted = new Set(); // what this run tried to delete and could not (absolute paths, NFC: macOS volumes may hand names back decomposed)
     // What this run did, file by file, for the report a person can export
     // afterwards: what was copied (and how it was checked), deleted, moved.
     // Paths in each side's own spelling.
@@ -530,15 +533,36 @@ class SyncRunner {
       this.notes.push(`Name too long for the ${side} folder: "${node.name}" was saved there as "${shortName}". ` +
         'syncto keeps the two paired; rename the original to end this.');
     }
-    // A row that is done leaves the list while the run goes on: the window
-    // shows what is LEFT to do, emptying as the work lands. A failed row stays.
+    // The row's state for the window: deleted, failed, or done. A copy waiting
+    // for its read-back keeps 'copied' (set when it joined the verify list).
+    const mark = n => {
+      if (!n) return;
+      if (!ok) n.rs = { p: 'err', f: 1 };
+      else if (r.deleted) n.rs = { p: 'del', f: 1 };
+      else if (!n.rs || n.rs.p !== 'copied') n.rs = { p: 'done', f: 1 };
+    };
+    mark(node);
+    if (node.movePair != null && this.nodes) mark(this.nodes[node.movePair]);
+    // A row that is done counts as landed (the overview lists what is LEFT to
+    // do). The grid keeps it, filled, until the run ends (1.2.0).
     if (ok) {
       node.doneInRun = true;
       if (node.movePair != null && this.nodes && this.nodes[node.movePair]) this.nodes[node.movePair].doneInRun = true;
-      if (this.onRowDone) this.onRowDone();
     }
     if (!ok) { this.done.errors++; this.errors.push({ rel: node.rel, message: r.error }); }
     return r;
+  }
+
+  // A deletion the system refused (EPERM, EACCES), said in words a person can
+  // act on, and not retried: a locked item gives the same answer every time.
+  explainRefusal(err) {
+    const code = err && err.code;
+    if (code !== 'EPERM' && code !== 'EACCES') return err;
+    const mac = (this.platform || process.platform) === 'darwin';
+    const why = mac
+      ? 'macOS refused to delete it: it, or a folder above it, is probably locked (Finder › Get Info › Locked) or read-only for this account. Unlock it, then run again.'
+      : 'The system refused to delete it: it is read-only, in use by another program, or this account may not change it.';
+    return Object.assign(new Error(`${why} (${code})`), { code, noRetry: true });
   }
 
   // The retry wait shown on screen: the latest one still running, if any.
@@ -683,7 +707,7 @@ class SyncRunner {
       }
       if (fsx.supportsTrash() && this.trashItem) {
         if (this.tooLongForTrash(side, path)) {
-          await fsx.unlink(path);
+          await this.anySpelling(fsx, path, p => fsx.unlink(p));
           this.tooLong = (this.tooLong || 0) + 1;
           return 'deleted';
         }
@@ -705,8 +729,38 @@ class SyncRunner {
     }
 
     if (isFolder) await this.rmdirClean(fsx, path);
-    else          await fsx.unlink(path);
+    else          await this.anySpelling(fsx, path, p => fsx.unlink(p));
     return 'deleted';
+  }
+
+  // A name with an accent or certain Arabic letters can be written two ways in
+  // Unicode (one character, or a letter plus a mark: NFC / NFD). macOS's SMB
+  // client can list such a name in one form, find it with stat, and still
+  // answer ENOENT when asked to delete it under that form (Noar, TerraMaster
+  // NAS: "Haïkus.pdf", "موانئ دبي …"). On ENOENT the other forms of the path
+  // are tried; if none works while the item is still there, the error says so
+  // in words instead of "no such file".
+  async anySpelling(fsx, path, op) {
+    try { return await op(path); }
+    catch (err) {
+      if (!err || err.code !== 'ENOENT') throw err;
+      for (const form of ['NFC', 'NFD']) {
+        const alt = path.normalize(form);
+        if (alt === path) continue;
+        try { return await op(alt); }
+        catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
+      }
+      let there = null;
+      try { there = await fsx.stat(path); } catch (_) { there = null; }
+      if (!there) throw err;
+      // (1.2.2) Seen on Noar's NAS: rm failed too, and the Finder only hid the
+      // file (its folder still would not go); the NAS's own web interface
+      // deleted it. So that is the advice.
+      throw Object.assign(new Error('The volume lists this item but refuses to delete it under that name ' +
+        '(its name has accents or letters that Unicode writes in two ways, and the network share ' +
+        'accepts neither). Delete it from the NAS itself (its web file manager) or from another ' +
+        'computer: the Finder may only hide it. Then run again.'), { code: 'ENOENT', noRetry: true });
+    }
   }
 
   // rmdir refuses a non-empty folder — correct, except that the comparison
@@ -719,21 +773,23 @@ class SyncRunner {
     // held back by one filtered file lost its checksum list and then
     // survived anyway, so the manifest was destroyed for nothing, outside any
     // deletion policy, with only an ENOTEMPTY to show for it.
-    try { await fsx.rmdir(path); return; } catch (_) { /* not empty */ }
+    try { await this.anySpelling(fsx, path, p => fsx.rmdir(p)); return; } catch (_) { /* not empty */ }
 
     let entries = [];
-    try { entries = await fsx.readdir(path); } catch (_) { await fsx.rmdir(path); return; }
+    try { entries = await fsx.readdir(path); } catch (_) { await this.anySpelling(fsx, path, p => fsx.rmdir(p)); return; }
 
     // Only sweep when litter is ALL that stands in the way.
-    const files = [], folders = [], blockers = [], bins = [];
+    const files = [], folders = [], blockers = [], bins = [], failed = [];
     for (const e of entries) {
       if (e.type === 'folder') {
         if (OS_LITTER_FOLDERS.has(e.name)) folders.push(e.name);
         // The volume's recycle bin, or a sub-folder kept for the same reason.
         else if (RECYCLE_FOLDERS.has(e.name) || this.keptForBin.has(fsx.join(path, e.name))) bins.push(e.name);
+        else if (this.notDeleted.has(fsx.join(path, e.name).normalize('NFC'))) failed.push(e.name);
         else blockers.push(e.name);
         continue;
       }
+      if (this.notDeleted.has(fsx.join(path, e.name).normalize('NFC'))) { failed.push(e.name); continue; }
       const isLitter = e.type === 'file' &&
         (ALWAYS_SKIP.has(e.name) || isSyncToInternal(e.name) ||
          e.name.endsWith(TEMP_EXT) || e.name.endsWith(OLD_EXT));
@@ -745,13 +801,16 @@ class SyncRunner {
     // dead end for the user: the folder looks empty in Finder, because what
     // holds it back is exactly what the comparison hides — an excluded file, a
     // symlink (excluded by default), the volume's recycle bin.
-    if (blockers.length) {
-      const shown = blockers.slice(0, 3).map(n => `"${n}"`).join(', ');
-      const more  = blockers.length > 3 ? ` and ${blockers.length - 3} more` : '';
-      throw new Error(`The folder could not be removed: it still contains ${shown}${more}. ` +
-        `Those items are outside this synchronization (excluded by a filter, a symbolic link, ` +
-        `or the volume's own recycle bin), so syncto will not delete them. Remove the folder by hand ` +
-        `if you want it gone.`);
+    // Two different reasons, said apart: what this run tried to delete and
+    // could not (its own error is listed), and what is outside the run.
+    if (blockers.length || failed.length) {
+      const names = list => list.slice(0, 3).map(n => `"${n}"`).join(', ') + (list.length > 3 ? ` and ${list.length - 3} more` : '');
+      const parts = [];
+      if (failed.length) parts.push(`it still contains ${names(failed)}, which could not be deleted (see ${failed.length > 1 ? 'their errors' : 'its error'}).`);
+      if (blockers.length) parts.push(`${failed.length ? 'It also' : 'it still'} contains ${names(blockers)}. Those items are outside this synchronization ` +
+        `(excluded by a filter, a symbolic link, or the volume's own recycle bin), so syncto will not delete them. ` +
+        'Remove the folder by hand if you want it gone.');
+      throw new Error(`The folder could not be removed: ${parts.join(' ')}`);
     }
 
     // Nothing but the recycle bin left: the folder stays, which is expected,
@@ -767,7 +826,7 @@ class SyncRunner {
     for (const name of folders) {
       try { await this.rmTree(fsx, fsx.join(path, name), 0); } catch (_) {}
     }
-    await fsx.rmdir(path);
+    await this.anySpelling(fsx, path, p => fsx.rmdir(p));
   }
 
   // Removes an OS bookkeeping folder whole — "System Volume Information",
@@ -1064,6 +1123,7 @@ class SyncRunner {
         b => {
           this.done.bytes += b; this.done.workBytes += b;
           acc.bytes += b; acc.work += b;
+          n.rs = { p: 'copy', f: srcStat.size ? Math.min(1, acc.bytes / srcStat.size) : 0 };
           this.meter.add(b); this.emit(false);
         }, this.token, serverAlgo, srcStat.size);
     } catch (err) {
@@ -1138,8 +1198,9 @@ class SyncRunner {
     // At the secure level the fingerprint computed while writing is kept for the
     // verification pass, which happens once every file has been copied.
     if (algo) {
+      n.rs = { p: 'copied', f: 1 };
       this.toVerify.push({
-        rel: n.rel, side: to, path: dst, entry,
+        rel: n.rel, node: n, side: to, path: dst, entry,
         // What the checksum list must name: the spelling the file really has
         // on THAT side. Writing the canonical NFC form made Verify Folder
         // report an intact accented file as missing on a byte-exact
@@ -1500,7 +1561,7 @@ class SyncRunner {
         this.done.renamed = (this.done.renamed || 0) + 1;
         this.renamedIdx[item.side].add(item.n.idx);
         // (0.9.0) A row with nothing else to do leaves the list, like a copy.
-        if (item.n.op === OP.NONE && !item.n.doneInRun) { item.n.doneInRun = true; if (this.onRowDone) this.onRowDone(); }
+        if (item.n.op === OP.NONE && !item.n.doneInRun) { item.n.doneInRun = true; }
         const to = this.relOn(item.n, item.side).split('/').pop();
         if (res !== 'already') this.notes.push(`Renamed for Windows in the ${item.side} folder: "${item.from}" → "${to}".`);
       } catch (err) {
@@ -1554,13 +1615,15 @@ class SyncRunner {
           const now = await fsx.stat(p);
           if (!now) return 'gone';
           this.assertTargetAsCompared(side, n, now, p);
-          return this.dispose(side, n, false);
+          try { return await this.dispose(side, n, false); }
+          catch (e) { throw this.explainRefusal(e); }
         });
         this.done.deleted++;
         this.record(n, true, { side, how, deleted: true });
         if (how !== 'gone') this.report.deleted.push({ rel: this.relOn(n, side), side, size: (n[side] && n[side].size) || 0, how, folder: false });
         this.applied.set(n.rel, { ok: true, deleted: true });
       } catch (err) {
+        this.notDeleted.add(this.absNode(n, side).normalize('NFC'));
         this.record(n, false, { side, error: err.message || String(err) });
         // Cancellation stops the loop unconditionally — "ignore errors" means
         // "keep going past failures", never "keep deleting after a cancel".
@@ -1673,6 +1736,8 @@ class SyncRunner {
         this.current = item.rel;
         this.way = item.side;
         this.inFlight++;
+        const node = item.node || {};
+        node.rs = { p: 'verify', f: 0 };
         this.emit(false);
         const fsx = this.fsFor(item.side, lane);
         try {
@@ -1700,11 +1765,17 @@ class SyncRunner {
           }
           if (!viaServer) {
             const verifier = await this._hasher('verify', lane, item.algo);
+            let got = 0;
             const back = await hashStream(fsx, item.path, verifier,
-              b => { this.done.workBytes += b; this.meter.add(b); this.emit(false); }, vToken, item.size);
+              b => {
+                this.done.workBytes += b; got += b;
+                node.rs = { p: 'verify', f: item.size ? Math.min(1, got / item.size) : 0 };
+                this.meter.add(b); this.emit(false);
+              }, vToken, item.size);
             if (back !== item.digest) throw new Error(`Checksum mismatch (${item.algo}).`);
           }
           item.ok = true;
+          node.rs = { p: 'verified', f: 1 };
           item.entry.check = viaServer ? 'server' : 'read';
           await this.keepDate(fsx, item);
           if (this.cfg.writeChecksumList) {
@@ -1713,8 +1784,10 @@ class SyncRunner {
         } catch (err) {
           // `finally` below decrements too: doing it here as well sent
           // inFlight negative in the progress payload.
-          if (/cancelled/i.test(err.message || '')) return;
+          // Skipped or stopped: copied, never read back.
+          if (/cancelled/i.test(err.message || '')) { node.rs = { p: 'copied', f: 1 }; return; }
           item.ok = false;
+          node.rs = { p: 'err', f: 1 };
           item.entry.check = 'failed';
           this.done.errors++;
           this.errors.push({ rel: item.rel, message: err.message || String(err) });
@@ -1757,13 +1830,16 @@ class SyncRunner {
       if (this.token.cancelled) break;
       this.current = n.rel;
       try {
-        const how = await this.dispose(side, n, true);
+        let how;
+        try { how = await this.dispose(side, n, true); }
+        catch (e) { throw e.keptForBin ? e : this.explainRefusal(e); }
         this.done.deleted++;
         this.record(n, true, { side, deleted: true });
         this.report.deleted.push({ rel: this.relOn(n, side), side, size: 0, how, folder: true });
         this.applied.set(n.rel, { ok: true, deleted: true });
       } catch (err) {
         if (err.keptForBin) continue;
+        this.notDeleted.add(this.absNode(n, side).normalize('NFC'));
         this.record(n, false, { side, error: err.message || String(err) });
         if (this.halt(err)) break;
       }

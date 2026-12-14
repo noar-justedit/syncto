@@ -4,6 +4,88 @@ All notable changes to syncto are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [1.2.2] — 2026-12-14
+
+### Changed
+
+- **COMPARE, SYNCHRONIZE and INTEGRITY stay in place**, centred at the bottom
+  of the window. The strip of a comparison or a run opens above them instead
+  of pushing them up, and during a run they stay on screen, disabled.
+- **The next step glows**, as INSERT YOUR CARD does in ingesto: COMPARE when
+  nothing (or nothing current) is compared, SYNCHRONIZE when the comparison
+  found work, nothing when all is in sync.
+- **The comparison's counts are back under the list.**
+- **Footer**: the version on the left, the just edit. wordmark on the right,
+  a link to www.just-edit.fr. The GitHub link is in the menu.
+
+### Fixed
+
+- **A name a NAS refuses to delete** now points to the NAS's own web file
+  manager (or another computer): the Finder may only hide such a file.
+
+## [1.2.1] — 2026-12-14
+
+### Fixed
+
+- **Files with accents or Arabic letters in their names could not be deleted
+  on a network share** ("ENOENT: no such file or directory, unlink"), and
+  every folder above them stayed. Such letters can be written two ways in
+  Unicode, and macOS's SMB client may list a name one way and then refuse to
+  delete it that way. syncto now tries the other way when a deletion answers
+  "no such file" for an item that is there; if the share refuses both, the
+  error says so and asks to delete it by hand. Reported on a TerraMaster NAS
+  ("Haïkus.pdf").
+
+## [1.2.0] — 2026-12-14
+
+### Changed
+
+- **The run in the list.** During a synchronization each row fills as its
+  file goes, as in ingesto: green while it is copied, blue while it is
+  verified, red when it is deleted or fails, with its state in a new STATE
+  column (`COPY 42%`, `copied`, `VERIFY 42%`, `✓ verified`, `deleted`,
+  `failed`). The rows stay until the run ends (they used to leave the list as
+  they landed, so nothing showed during the verification), and the list
+  follows the files in progress until you scroll it yourself.
+- **A quieter run strip.** One ring and one figure for the whole run; the
+  step going on carries its own percentage. The errors are a red badge beside
+  the title, shown only when there is one; a click shows the first failed
+  row. The first tile names the pair going on and which way the files go.
+  PAUSE, STOP and SKIP CHECK are the same size, on one line. Gone: the second
+  ring, the bar at the top, the file line during the copy, the Removed and
+  Errors tiles, the breathing outline.
+- **The action row.** COMPARE, SYNCHRONIZE and INTEGRITY, the same size,
+  under the list, with the counts of the comparison on their left. INTEGRITY
+  left the modes row.
+
+## [1.1.12] — 2026-12-14
+
+### Fixed
+
+- **A deletion the system refuses now says why.** When a folder is locked in
+  the Finder (Get Info › Locked) or read-only, every file in it failed with a
+  bare "EPERM: operation not permitted", and every folder above them claimed
+  to hold items "outside this synchronization (excluded by a filter…)", which
+  was wrong. Now the file says that macOS refused to delete it and that it, or
+  a folder above it, is probably locked; on Windows, that it is read-only, in
+  use or not allowed. It is no longer retried: a locked file gives the same
+  answer every time. A folder held back by such files names them as "could
+  not be deleted (see its error)"; the "outside this synchronization" sentence
+  is kept for what the run never touched.
+- **The selected rows of the overview were barely visible.** They now have a
+  clear outline, a light tint and the name in white.
+
+### Changed
+
+- **Colours, as in ingesto**: copying is green, verifying is blue. COMPARE,
+  which was blue too, is now violet: its button, its strip and its ring.
+- **One name per function.** "Verify" is the read-back of a run everywhere:
+  the toolbar switch (was "Read back"), the strip (`VERIFY 42%`, was
+  `READ BACK`), the title and the step. The button that checks a folder
+  against its checksum list is now **INTEGRITY** (menu: *Check folder
+  integrity…*). The comparison after a run says COMPARING (was CHECKING,
+  which read like the verification). Saved jobs and settings are unchanged.
+
 ## [1.1.11] — 2026-11-29
 
 ### Fixed

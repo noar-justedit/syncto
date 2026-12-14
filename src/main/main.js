@@ -270,7 +270,7 @@ function buildMenu() {
         { label: 'Swap sides',  accelerator: 'CmdOrCtrl+T', click: send('swap') },
         { label: 'Invert all directions', click: send('invert') },
         { type: 'separator' },
-        { label: 'Verify a folder…', click: send('verify') },
+        { label: 'Check folder integrity…', click: send('verify') },
       ],
     },
     { role: 'viewMenu' },

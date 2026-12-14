@@ -193,11 +193,22 @@ published here.
 - **Toolbar**: how to compare and what to synchronize.
 - **Grid**: one row per item, left side on the left, right side on the right,
   the decided action in the middle.
-- **Bottom strip**: how many items will be created, updated or removed.
-- **During a run**, the big figure and the thick ring follow the whole
-  synchronization, every folder pair, copy and read-back together; the thin
-  outer ring and the line under the figure follow the step going on (COPY,
-  READ BACK) in the pair going on.
+- **Under the grid**: how many items will be created, updated or removed.
+- **At the bottom of the window**: **COMPARE**, **SYNCHRONIZE** and
+  **INTEGRITY**, always in the same place. The next step glows softly:
+  COMPARE when nothing (or nothing current) is compared, SYNCHRONIZE when the
+  comparison found work. The strip of a comparison or a run opens above them.
+- **During a run**, each row of the list fills as its file goes: green while
+  it is copied, blue while it is verified, red when it is deleted or fails,
+  with its state on the right (`COPY 42%`, `copied`, `VERIFY 42%`,
+  `✓ verified`, `deleted`, `failed`). The rows stay until the run ends, and the
+  list follows the files in progress until you scroll it yourself.
+- **The run strip**: the big figure and the ring follow the whole
+  synchronization, every folder pair, copy and verify together; the step going
+  on (COPY, VERIFY) carries its own percentage. A red badge beside the title
+  counts the errors; a click shows the first failed row. The first tile names
+  the pair going on and which way the files go. Copying is green, verifying
+  blue, as in ingesto; a comparison is violet.
 - **Several folder pairs**: each pair has a heading, in the grid and in the
   overview. It takes the gestures of a folder: its box (grid) includes or
   excludes the whole pair, a click selects it for **Space** or the right-click
@@ -234,7 +245,7 @@ writing the file.
 
 ### Compare only
 
-The **COMPARE** mode, next to VERIFY in the modes row, is for comparing two
+The **COMPARE** mode, at the end of the modes row, is for comparing two
 folders or volumes without synchronizing anything. After pressing COMPARE, the
 grid gives way to a tree in two panels, source and destination, both sides on
 the same rows: an item missing on one side leaves a blank, hatched row there.
@@ -313,11 +324,11 @@ proof than the one it asks for.
 **syncto has one copy mode, and it reads every copy back.** The reason to run a
 folder synchroniser over rushes is to know the second copy is the same as the
 first. If you check the copies yourself (on the NAS, with another tool), a job
-can do without it: the **Read back** switch in the toolbar, on by default. Off, nothing
+can do without it: the **Verify** switch in the toolbar, on by default. Off, nothing
 is read back, no checksum list is written, and the summary and the phone
 notification say *copied, not read back*.
 
-During the read-back of a run, **SKIP CHECK** (under PAUSE and STOP) ends the
+During the read-back of a run, **SKIP CHECK** (beside PAUSE and STOP) ends the
 read-back and lets the run finish: folders a MIRROR removes are still removed.
 With several folder pairs, it skips the read-back of the pair being checked;
 the next pairs are read back as usual.
@@ -344,9 +355,9 @@ re-examines it. The size check still happens before the rename, so a truncated
 copy never takes a good file's name.
 
 Switch on **Write checksum** in the settings to get
-`syncto-checksums.xxh64` at the root of each target: the shield button in the
-title bar re-checks a folder against it months later, without the original
-source. It holds plain xxhsum lines (`<XXH64>  <path>`), so other tools read it
+`syncto-checksums.xxh64` at the root of each target: **INTEGRITY** (the shield
+button after SYNCHRONIZE, or *Check folder integrity…* in the menu)
+re-checks a folder against it months later, without the original source. It holds plain xxhsum lines (`<XXH64>  <path>`), so other tools read it
 too: `xxhsum -c syncto-checksums.xxh64`. Lists written before 1.1.3 were named
 `syncto-checksums.txt`; they are still read, never deleted, and their lines
 carried into the new list at the next run.
@@ -577,7 +588,7 @@ What it can and cannot do:
 - It runs the job **as saved**. It is refused when the job open in syncto has
   changes that are not saved, or is untitled with folders in it: nothing
   typed in syncto is lost or run by surprise.
-- It is refused while a dialog is open in syncto, a folder is being verified,
+- It is refused while a dialog is open in syncto, a folder's integrity is being checked,
   or a run is going on, and while it is starting another job.
 - Every request carries the key (`Authorization: Bearer <key>` or
   `X-Syncto-Key`). **New key** in Settings cuts off every connection made with

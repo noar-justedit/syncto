@@ -349,10 +349,6 @@ class Session {
   }
 
   _touched() { this._idxCache = null; this._cmpAgg = null; }   // (0.9.6) COMPARE counts too
-  // (0.9.0) A row that lands during a run can only LEAVE the list: the cached
-  // list is filtered when next asked for, instead of rebuilt from every node
-  // at every file (13 % of the main thread at 400 000 rows).
-  _landed() { if (this._idxCache) this._idxCache.stale = true; }
 
   // (0.9.0) The Windows-safe renames of the current plan, by row: idx ->
   // { l, r } (the names they replace). Recomputed when the plan changes
@@ -373,10 +369,6 @@ class Session {
   _visibleIndices(view) {
     const key = this._viewKey(view || {});
     if (this._idxCache && this._idxCache.key === key) {
-      if (this._idxCache.stale) {
-        this._idxCache.list = this._idxCache.list.filter(i => !this.nodes[i].doneInRun);
-        this._idxCache.stale = false;
-      }
       return this._idxCache.list;
     }
     const list = this._computeVisible(view);
@@ -401,7 +393,6 @@ class Session {
     // only renames said "Everything is in sync" over five items to process.
     const ren = this._renameMap();
     for (const n of this.nodes) {
-      if (n.doneInRun) continue;           // landed during the run in progress
       if (scope && n.rel !== scope && !n.rel.startsWith(scope + '/')) continue;
       if (!v.showEqual && !askedForEqual && n.op === OP.NONE && !ren.has(n.idx)) continue;
       if (!v.showExcluded && !n.active) continue;
@@ -434,6 +425,9 @@ class Session {
       fx: this._renameMap().get(n.idx) || null,
       l: n.left.exists  ? { size: n.left.size,  mtime: n.left.mtime  } : null,
       r: n.right.exists ? { size: n.right.size, mtime: n.right.mtime } : null,
+      // (1.2.0) During a run: where this row is (copy, copied, verify, done,
+      // del, err) and how far, for the fill drawn behind it.
+      rs: n.rs || null,
     };
   }
 
@@ -913,6 +907,7 @@ class Session {
     }
     for (const n of nodes) {
       n.doneInRun = false;
+      n.rs = null;
       if (!done.has(n.idx)) n.op = saved[n.idx];
     }
     if (done.size) {
@@ -991,7 +986,6 @@ class Session {
       config: Object.assign({}, job.sync),
       lanes,
       token, onProgress, trashItem, platform: (opts || {}).platform,
-      onRowDone: () => this._landed(),
     });
     let run;
     try {
@@ -1513,6 +1507,11 @@ class MultiSession {
     const from = offset || 0, to = from + (limit || 200);
     const slice = [];
     let shown = 0, total = 0;
+    // (1.2.0) `view.live` (during a run): where the first row in progress is,
+    // so the window can follow the work. -1: none.
+    // `failed`: the first row that failed, for the error badge.
+    let live = -1, failed = -1;
+    const going = n => n.rs && (n.rs.p === 'copy' || n.rs.p === 'verify');
     for (let p = 0; p < this.sessions.length; p++) {
       if (!this._inScope(p, view)) continue;
       const s = this.sessions[p];
@@ -1527,10 +1526,15 @@ class MultiSession {
       if (multi) { if (total >= from && total < to) slice.push({ hdr: true, p, vis }); total++; }
       const a = Math.max(0, from - total), b = Math.min(vis.length, to - total);
       for (let k = a; k < b; k++) slice.push({ p, i: vis[k] });
+      if (view && view.live) {
+        if (live < 0) { const k = vis.findIndex(i => going(s.nodes[i])); if (k >= 0) live = total + k; }
+        if (failed < 0) { const k = vis.findIndex(i => s.nodes[i].rs && s.nodes[i].rs.p === 'err'); if (k >= 0) failed = total + k; }
+      }
       total += vis.length;
     }
     return {
       total,
+      live, failed,
       pairs: this.sessions.length,
       pairsShown: shown,
       rows: slice.map(e => {
@@ -1544,9 +1548,9 @@ class MultiSession {
             // Ticked while anything at the top of the pair is still included.
             active: s.nodes.some(n => n.parent < 0 && n.active !== false),
             left: pr.left, right: pr.right, label: pairLabel(pr),
-            // During a run the count follows the list as it empties.
+            // During a run the count goes down as the files land.
             todo: s.nodes.some(n => n.doneInRun)
-              ? e.vis.filter(i => { const n = s.nodes[i]; return n.type === 'file' && n.op !== OP.NONE && n.active; }).length
+              ? e.vis.filter(i => { const n = s.nodes[i]; return n.type === 'file' && n.op !== OP.NONE && n.active && !n.doneInRun; }).length
               : (st.filesToProcess || 0),
           };
         }

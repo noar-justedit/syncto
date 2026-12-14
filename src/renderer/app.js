@@ -650,7 +650,21 @@ function rowHtml(r, absIndex) {
     ${paneCell(r, 'right', nameR, indent)}
     <div class="num">${r.r && r.type !== 'folder' ? fmtBytes(r.r.size) : ''}</div>
     <div class="dt">${r.r ? fmtDate(r.r.mtime) : ''}</div>
+    ${runCells(r.rs)}
   </div>`;
+}
+
+// (1.2.0) During a run: the fill behind the row (how far its file has got,
+// in the colour of the pass) and the STATE cell. Nothing before the run.
+const RUN_STATE = {
+  copy: p => 'COPY ' + p + '%', copied: () => 'copied', verify: p => 'VERIFY ' + p + '%',
+  verified: () => '✓ verified', done: () => 'done', del: () => 'deleted', err: () => 'failed',
+};
+function runCells(rs) {
+  if (!rs || !RUN_STATE[rs.p]) return '<div class="c-st"></div>';
+  const f = Math.max(0, Math.min(1, Number(rs.f) || 0));
+  return `<div class="rfill ph-${rs.p}" style="transform:scaleX(${f.toFixed(3)})"></div>` +
+    `<div class="c-st st-${rs.p}">${RUN_STATE[rs.p](Math.round(f * 100))}</div>`;
 }
 
 // A pair's heading in the grid: its box includes or excludes the whole pair,
@@ -1027,9 +1041,40 @@ $('gridscroll').addEventListener('scroll', () => {
   scrollFrame = requestAnimationFrame(() => { scrollFrame = 0; renderWindow(); });
 });
 window.addEventListener('resize', () => { renderWindow(); });
+// (1.2.0) During a run the list follows the files in progress. A person who
+// scrolls it (wheel, scroll bar, keyboard) takes it back for the rest of the run.
+for (const ev of ['wheel', 'mousedown', 'keydown']) {
+  $('gridscroll').addEventListener(ev, () => { if (state.busy === 'sync') state.followRun = false; }, { passive: true });
+}
+// The error badge of the run strip: the first failed row, in view.
+$('pb-err').addEventListener('click', () => {
+  if (state.runFailed == null || state.runFailed < 0) return;
+  state.followRun = false;
+  const sc = $('gridscroll');
+  sc.scrollTop = Math.max(0, state.runFailed * ROWH - 2 * ROWH);
+});
 
 // ── Status chips ───────────────────────────────────────────────────────────
+// (1.2.2) The next step breathes, like INSERT YOUR CARD in ingesto: COMPARE
+// when nothing (or nothing current) is compared, SYNCHRONIZE when the
+// comparison found work, nothing when all is in sync or something is running.
+function renderNextStep() {
+  const sync = $('btn-sync'), cmpb = $('btn-compare');
+  const next = state.busy ? ''
+    : (!sync.disabled && state.stats && (state.stats.filesToProcess > 0 || isAutoOn())) ? 'sync'
+    : (!state.stats || state.planStale) && !cmpb.disabled ? 'compare' : '';
+  cmpb.classList.toggle('next', next === 'compare');
+  sync.classList.toggle('next', next === 'sync');
+}
+// Whatever enables or disables a button (a comparison, a run, an edit) also
+// moves the breathing: one place decides, whoever changed the button.
+{
+  const mo = new MutationObserver(() => renderNextStep());
+  for (const id of ['btn-compare', 'btn-sync']) mo.observe($(id), { attributes: true, attributeFilter: ['disabled'] });
+}
+
 function renderStats() {
+  renderNextStep();
   const s = state.stats;
   const box = $('stat-chips');
   if (!s) { box.innerHTML = ''; $('status-empty').style.display = ''; return; }
@@ -1152,6 +1197,7 @@ function invalidateComparison(reason) {
   if (isCompareOnly()) renderCompare();
   const note = $('status-note');
   if (note) note.textContent = reason || 'Folders changed: compare again.';
+  renderNextStep();
   if (!state.busy) setBusyUi(false);
   refreshGrid(true).catch(() => {});
   refreshOverview().catch(() => {});
@@ -1736,7 +1782,7 @@ async function doCompareQuiet() {
   // It used to run with nothing on screen at all: a few seconds — minutes on a
   // big tree — of a window that answers to nothing, right after a run, which
   // reads as a crash. It is a comparison, so it says so, in the strip.
-  startCompareUi('CHECKING');
+  startCompareUi('COMPARING');
   $('pb-ring').classList.add('spin');
   $('pb-pct').textContent = '';
   let res;
@@ -1777,7 +1823,6 @@ async function doCompareQuiet() {
 
 // ── Progress panel ─────────────────────────────────────────────────────────
 const RING_LEN = 169.6;       // inner ring, r = 27
-const RING_ALL_LEN = 210.5;   // outer ring, r = 33.5: the whole run (0.8.7)
 
 // (0.8.7) The title names the pass going on: copying, then reading back.
 function runTitle(pass, paused, retrying) {
@@ -1805,11 +1850,11 @@ function startRunUi(title) {
   $('pb-title').textContent = runTitle('copy', false);
   $('pb-ring').classList.remove('spin');
   setStatLabels('Files', 'Left to copy', 'Speed', 'Total ETA');
-  // (0.9.7) A copy from the COMPARE panels never removes anything: no Removed tile.
-  { const del = $('s-del-box'); if (del) del.style.display = state.runKind === 'copy' ? 'none' : ''; }
+  // The list follows the files in progress until the user scrolls it.
+  state.followRun = true;
 }
 
-// (0.8.8) Same for a comparison: CHECKING after a run and auto-sync's
+// (0.8.8) Same for a comparison: the one after a run and auto-sync's
 // comparison started at the previous comparison's 99 %.
 function startCompareUi(title) {
   setBusyUi(true, title);
@@ -1834,29 +1879,27 @@ function setBusyUi(on, title, steps) {
   if (on && steps) renderSteps('copy');
   lockPlan(!!on, !!(on && steps));
   $('btn-compare').disabled = on;
+  // (1.2.2) The three actions stay on screen during a run: all disabled.
+  $('btn-verify').disabled = on;
   $('btn-sync').disabled = on || isCompareOnly() || (isAutoOn() ? false : (!state.stats || state.stats.filesToProcess === 0));
   $('btn-abort').style.display = on ? '' : 'none';
   if (!on) { $('btn-skipcheck').style.display = 'none'; $('bottombar').classList.remove('retrying'); }
   if (on) {
     $('pb-pct').textContent = '0%';
     $('pb-ring').setAttribute('stroke-dashoffset', RING_LEN);
-    $('pb-ring-all').setAttribute('stroke-dashoffset', RING_ALL_LEN);
-    $('pb-pct-all').textContent = steps ? 'COPY 0%' : '';
-    $('pb-fill').style.width = '0%';
     $('s-files').textContent = '—'; $('s-size').textContent = '—';
     $('s-spd').textContent = '—'; $('s-eta').textContent = '—';
-    $('s-del').textContent = '0'; $('s-err').textContent = '0'; $('s-err').classList.add('zero');
-    $('pb-file').textContent = '—';
-    flowPair = -1;
-    { const fl = $('pb-flow'); if (fl) { fl.className = 'pb-flow'; } }
+    renderErrBadge(0);
+    $('pb-file').textContent = '';
+    renderPairTile({ pair: 1, pairs: completePairs().length || 1 });
     if (title) $('pb-title').textContent = title;
     state.paused = false;
     const bar = $('bottombar');
     bar.classList.remove('paused');
     const cmp = !steps;
-    bar.style.setProperty('--pb-color',  cmp ? 'var(--blue)' : 'var(--green)');
-    bar.style.setProperty('--pb-color2', cmp ? 'var(--blue)' : 'var(--green)');
-    bar.style.setProperty('--pb-glow',   cmp ? 'rgba(77,144,240,.45)' : 'var(--green-g)');
+    bar.style.setProperty('--pb-color',  cmp ? 'var(--cmp)' : 'var(--green)');
+    bar.style.setProperty('--pb-color2', cmp ? 'var(--cmp)' : 'var(--green)');
+    bar.style.setProperty('--pb-glow',   cmp ? 'var(--cmp-g)' : 'var(--green-g)');
     $('pb-title').style.color = '';
     const lbl = $('btn-pause-lbl'), ico = $('btn-pause-ico');
     if (lbl) lbl.textContent = 'PAUSE';
@@ -1903,16 +1946,13 @@ function resetCompareProgress() {
   cmpMaxFrac = 0;
   $('pb-ring').classList.remove('spin');
   setStatLabels('Items scanned', 'Data read', 'Scan rate', 'Elapsed');
-  // Nothing is removed by a comparison. A tile reading "Removed 0" for two
-  // minutes invites the reader to wonder what it is counting down to.
-  const del = $('s-del-box'); if (del) del.style.display = 'none';
 }
 
 API.onCompareProgress(p => {
   const pairs = Math.max(1, p.pairs || 1);
   const done  = p.pairIndex || 0;
-  const label = p.pairs > 1 ? `Pair ${p.pair}/${p.pairs} · ` : '';
-  $('pb-file').textContent = label + (p.current || '—');
+  renderPairTile(p);
+  $('pb-file').textContent = p.current || '';
 
   const scanned = p.scannedTotal != null ? p.scannedTotal : (p.scanned || 0);
   $('s-files').textContent = fmtCount(scanned, true);
@@ -1957,48 +1997,54 @@ function tailName(p) {
   return (i >= 0 ? s.slice(i + 1) : s) || s || '—';
 }
 
-// The direction of travel, drawn from what the engine is doing right now.
-// `way` is the side being written to (or read back from), so in a two-way run
-// the chevrons turn round between two files — which is exactly the thing no
-// counter on this screen can tell you.
-let flowPair = -1;
-function renderFlow(p) {
-  const box = $('pb-flow');
-  if (!box) return;
+// (1.2.0) The first tile: the pair going on, and which way the files go.
+// `way` is the side being written to (or read back from): in a two-way run
+// the arrow turns round between two files, which no counter can tell you.
+function renderPairTile(p) {
   const pairs = (state.job && state.job.pairs) || [];
-  const pair = pairs[(p.pair || 1) - 1] || pairs[0];
-  if (pair && flowPair !== (p.pair || 1)) {
-    flowPair = p.pair || 1;
-    $('pf-left-name').textContent  = tailName(pair.left);
-    $('pf-right-name').textContent = tailName(pair.right);
-    $('pf-left').dataset.tip  = pair.left || '';
-    $('pf-right').dataset.tip = pair.right || '';
-  }
-  const verifying = p.pass === 'verify';
-  box.style.setProperty('--flow-color', verifying ? 'var(--blue)' : 'var(--green)');
-  box.style.setProperty('--flow-dim',   verifying ? 'var(--blue-d)' : 'var(--green-d)');
-  // Nothing is moving during the tail of a run, so the lane empties rather
-  // than animating over it. A PAUSE keeps the direction — it is still the way
-  // the files are going — and freezes the chevrons where they are.
+  const n = p.pairs || pairs.length || 1;
+  const pair = pairs[(p.pair || 1) - 1] || pairs[0] || {};
+  $('s-pair-lbl').textContent = n > 1 ? `Pair ${p.pair || 1}/${n}` : 'Folders';
+  $('pf-left-name').textContent  = tailName(pair.left);
+  $('pf-right-name').textContent = tailName(pair.right);
+  $('s-pair').dataset.tip = (pair.left || '') + ' → ' + (pair.right || '');
   const way = p.pass === 'cleanup' ? '' : p.way;
-  box.className = 'pb-flow' + (way === 'right' ? ' to-right' : way === 'left' ? ' to-left' : '')
-                + (p.paused ? ' paused' : '');
+  $('pf-arrow').textContent = way === 'left' ? '←' : '→';
+  $('s-pair').className = 'sval' + (way === 'right' ? ' to-right' : way === 'left' ? ' to-left' : '');
 }
 
-// The list shows what is LEFT to do: the engine drops a row the moment it
-// lands, and the window asks for the list again a couple of times a second.
+// (1.2.0) Errors so far, beside the title: only when there is one. A click
+// shows the first failed row in the list (and stops following the work).
+function renderErrBadge(n) {
+  const b = $('pb-err');
+  b.style.display = n ? '' : 'none';
+  b.textContent = n ? `${fmtCount(n, true)} ERROR${n > 1 ? 'S' : ''}` : '';
+}
+
+// (1.2.0) The list keeps every row during a run, each filled as its file
+// goes; the window asks for it again a couple of times a second, and scrolls
+// to the first file in progress when it is out of view.
+function followRow(i) {
+  const sc = $('gridscroll');
+  const top = i * ROWH;
+  if (top < sc.scrollTop || top + ROWH > sc.scrollTop + sc.clientHeight) {
+    sc.scrollTop = Math.max(0, top - 2 * ROWH);
+  }
+}
 let runGridAt = 0, runGridBusy = false, runOvAt = 0;
 async function refreshRunGrid() {
   const t = Date.now();
   if (runGridBusy || t - runGridAt < 400) return;
   runGridAt = t; runGridBusy = true;
   try {
-    const res = await API.getRows(0, 1, state.view);
+    const res = await API.getRows(0, 1, Object.assign({}, state.view, { live: true }));
     state.total = res.total;
+    state.runFailed = res.failed;
     $('gridspacer').style.height = (state.total * ROWH) + 'px';
     $('gridscroll').style.display = state.total ? '' : 'none';
     $('gridempty').style.display  = state.total ? 'none' : '';
     if (!state.total) renderEmptyState(res);
+    if (state.followRun && res.live >= 0) followRow(res.live);
     state.rows.clear();
     await renderWindow();
     // The overview on the left empties with the list: once a second is
@@ -2013,7 +2059,7 @@ API.onSyncProgress(p => {
   if (state.busy === 'sync' && !isCompareOnly()) refreshRunGrid();
   // Waiting on another machine's lock: no throughput to show, just who and how long.
   if (p.phase === 'lock') {
-    renderFlow(Object.assign({}, p, { way: '' }));
+    renderPairTile(Object.assign({}, p, { way: '' }));
     state.runPass = 'lock';
     $('pb-title').textContent = runTitle('lock', state.paused);
     $('pb-file').textContent  = p.current || '';
@@ -2051,14 +2097,8 @@ API.onSyncProgress(p => {
     ? Math.min(100, Math.max(0, (p.passBytesDone || 0) / p.passBytesTotal) * 100) : pct;
   $('pb-pct').textContent = Math.round(pct) + '%';
   $('pb-ring').setAttribute('stroke-dashoffset', RING_LEN * (1 - pct / 100));
-  $('pb-pct-all').textContent = p.pass === 'cleanup' ? 'FINISHING'
-    : (p.pass === 'verify' ? 'READ BACK ' : 'COPY ') + Math.round(passPct) + '%';
-  $('pb-ring-all').setAttribute('stroke-dashoffset', RING_ALL_LEN * (1 - passPct / 100));
-  $('pb-fill').style.width = pct + '%';
-  // With several files in flight, naming one of them and nothing else would
-  // read as a single slow file. Say how many are going at once.
-  $('pb-file').textContent = (p.pairs > 1 ? `[${p.pair}/${p.pairs}] ` : '') + (p.current || '—')
-    + (p.inFlight > 1 ? `   + ${p.inFlight - 1} more at the same time` : '');
+  // (1.2.0) The files in progress are on the list, filling: no file line.
+  $('pb-file').textContent = '';
 
   // The verification pass gets its own identity, like ingesto: blue everywhere
   // — title, ring, top bar and the step chips — so a read-back is never
@@ -2073,8 +2113,8 @@ API.onSyncProgress(p => {
   bar.style.setProperty('--pb-color',  tint);
   bar.style.setProperty('--pb-color2', tint);
   bar.style.setProperty('--pb-glow',   verifying ? 'rgba(77,144,240,.45)' : 'var(--green-g)');
-  renderSteps(p.pass, state.lastWillVerify);   // remembered: not every event carries it (0.8.8)
-  renderFlow(p);
+  renderSteps(p.pass, state.lastWillVerify, Math.round(passPct));   // willVerify remembered: not every event carries it (0.8.8)
+  renderPairTile(p);
   $('s-files').innerHTML   = `${fmtCount(p.filesDone, true)}<span class="stot"> / ${fmtCount(p.filesTotal, true)}</span>`;
   // The bytes of the pass that is running, not of the whole run: the ring
   // counts the copy and the read-back together, so this tile used to read
@@ -2083,9 +2123,7 @@ API.onSyncProgress(p => {
   $('s-size-lbl').textContent = verifying ? 'Left to verify' : 'Left to copy';
   $('s-spd').textContent   = fmtSpeed(p.bytesPerSec);
   $('s-eta').textContent   = fmtEta(p.etaSec);
-  $('s-del').textContent   = fmtCount(p.deleted || 0, true);
-  $('s-err').textContent   = fmtCount(p.errors || 0, true);
-  $('s-err').classList.toggle('zero', !p.errors);   // red only when there is one (0.8.8)
+  renderErrBadge(p.errors || 0);
   const title = $('pb-title');
   // After the verification pass only folder deletions and pruning remain —
   // nothing is being copied, so the title must not claim it is.
@@ -2140,7 +2178,7 @@ const ICO_STEP_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 // a pass that appears out of nowhere looks like the copy has stalled.
 const RUN_STEPS = [
   { key: 'copy',    cls: 'copy',   label: 'Copy' },
-  { key: 'verify',  cls: 'verify', label: 'Verify · xxHash64' },
+  { key: 'verify',  cls: 'verify', label: 'Verify' },
   { key: 'cleanup', cls: 'tail',   label: 'Finish' },
 ];
 
@@ -2151,7 +2189,8 @@ const RUN_STEPS = [
 // on every progress event meant parsing HTML and recalculating style several
 // times a second, for three chips that do not move.
 let stepsShape = '';
-function renderSteps(pass, verifying) {
+// pct: how far the pass going on has got, shown in its chip (1.2.0).
+function renderSteps(pass, verifying, pct) {
   const box = $('pb-steps');
   if (!box) return;
   const steps = verifying === false ? RUN_STEPS.filter(s => s.key !== 'verify') : RUN_STEPS;
@@ -2160,7 +2199,7 @@ function renderSteps(pass, verifying) {
     stepsShape = shape;
     box.innerHTML = steps.map((s, i) =>
       (i ? '<span class="pb-step-sep"></span>' : '') +
-      `<span class="pb-step ${s.cls}" data-step="${s.key}"><span class="mark"></span>${esc(s.label)}</span>`
+      `<span class="pb-step ${s.cls}" data-step="${s.key}"><span class="mark"></span>${esc(s.label)}<span class="pct"></span></span>`
     ).join('');
   }
   const at = steps.findIndex(s => s.key === pass);
@@ -2168,6 +2207,7 @@ function renderSteps(pass, verifying) {
     const el = box.querySelector(`[data-step="${s.key}"]`);
     if (!el) return;
     const state_ = at < 0 ? '' : i < at ? 'done' : i === at ? 'on' : '';
+    el.querySelector('.pct').textContent = state_ === 'on' && s.key !== 'cleanup' && pct != null ? pct + '%' : '';
     if (el.dataset.state === state_) return;
     el.dataset.state = state_;
     el.classList.toggle('done', state_ === 'done');
@@ -2444,10 +2484,10 @@ let vfBusy = false;
 
 async function doVerify() {
   if (vfBusy) { $('ov-verify').classList.add('open'); return; }
-  const folder = await API.browseFolder('Choose a folder to verify');
+  const folder = await API.browseFolder('Choose a folder to check');
   if (!folder) return;
   vfBusy = true;
-  $('vf-title').textContent = 'Verifying…';
+  $('vf-title').textContent = 'Checking integrity…';
   $('vf-pct').textContent = '0%';
   $('vf-ring').setAttribute('stroke-dashoffset', VF_LEN);
   $('vf-ring').style.stroke = '';   // (0.8.8) not the previous result's colour
@@ -2460,7 +2500,7 @@ async function doVerify() {
   try { res = await API.verifyFolder(folder); }
   finally { vfBusy = false; }
   if (!res.ok) {
-    $('vf-title').textContent = 'Cannot verify';
+    $('vf-title').textContent = 'Cannot check';
     $('vf-line').textContent = res.error;
     return;
   }
@@ -2471,7 +2511,7 @@ async function doVerify() {
   $('vf-ring').style.stroke = clean ? 'var(--green)' : 'var(--red)';
   $('vf-line').textContent = `${res.total} files · ${res.algo || 'xxh64'}`;
   $('vf-grid').innerHTML = [
-    ['Verified', res.verified], ['Mismatched', res.mismatched], ['Missing', res.missing],
+    ['Intact', res.verified], ['Mismatched', res.mismatched], ['Missing', res.missing],
   ].map(([l, v]) => `<div class="srow"><div class="sr-lbl">${l}</div><div class="sr-val">${fmtCount(v, true)}</div></div>`).join('');
 
   const bad = res.results.filter(r => r.status !== 'ok');
@@ -4648,7 +4688,7 @@ const REMOTE_BY = 'Companion';
 // Dialogs that wait for someone's decision: a remote run never goes past one.
 const REMOTE_BLOCKING = ['ov-confirm', 'ov-cmpcopy', 'ov-relink', 'ov-auto', 'ov-after', 'ov-filter', 'ov-settings', 'ov-server'];
 function remoteWaiting() {
-  if (vfBusy) return 'syncto is verifying a folder.';
+  if (vfBusy) return 'syncto is checking the integrity of a folder.';
   const open = REMOTE_BLOCKING.find(id => { const e = document.getElementById(id); return e && e.classList.contains('open'); });
   return open ? 'syncto is waiting for an answer on screen.' : '';
 }
@@ -5292,5 +5332,5 @@ function installOverlayFocus() {
   offerRelinkForJob(true);
   document.title = `syncto ${state.version}`;
   $('footer-ver').textContent = 'v' + state.version;
-  $('footer-gh').addEventListener('click', () => API.openExternal('https://github.com/noar-justedit/syncto'));
+  $('footer-je').addEventListener('click', () => API.openExternal('https://www.just-edit.fr'));
 })();
